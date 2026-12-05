@@ -263,6 +263,10 @@ model Exercise {
   instructions     String?
   /// De dónde salió: null es del catálogo de siempre.
   source           String?
+  /// Su identificador en el catálogo de origen. Es lo que permite reimportar
+  /// sin duplicar ni pisar: el nombre no sirve, porque en el origen hay varios
+  /// ejercicios que se llaman igual.
+  sourceId         String?           @unique
   createdAt        DateTime          @default(now())
   routineExercises RoutineExercise[]
   sessionExercises SessionExercise[]
