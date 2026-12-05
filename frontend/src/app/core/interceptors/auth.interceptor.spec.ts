@@ -6,6 +6,8 @@ import { vi } from 'vitest';
 import { AuthService } from '../services/auth.service';
 import { authInterceptor } from './auth.interceptor';
 
+const TOKEN_INVALIDO = { 'WWW-Authenticate': 'Bearer error="invalid_token"' };
+
 function montar(token: string | null) {
   localStorage.clear();
   if (token) localStorage.setItem('lw_token', token);
@@ -43,7 +45,45 @@ describe('authInterceptor', () => {
     const { http, backend, auth } = montar('token-caducado');
 
     http.get('/api/exercises').subscribe({ error: () => undefined });
-    backend.expectOne('/api/exercises').flush({ error: 'No autenticado' }, { status: 401, statusText: 'Unauthorized' });
+    backend.expectOne('/api/exercises').flush({ error: 'No autenticado' }, { status: 401, statusText: 'Unauthorized', headers: TOKEN_INVALIDO });
+
+    expect(auth.getToken()).toBeNull();
+  });
+
+  it('no cierra la sesión por un 401 sin la marca de token inválido', () => {
+    const { http, backend, auth } = montar('token-valido');
+
+    http.get('/api/exercises').subscribe({ error: () => undefined });
+    backend.expectOne('/api/exercises').flush({ error: 'regla de negocio' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(auth.getToken()).toBe('token-valido');
+  });
+
+  it('cierra la sesión por un 401 con la marca de token inválido', () => {
+    const { http, backend, auth } = montar('token-caducado');
+
+    http.get('/api/exercises').subscribe({ error: () => undefined });
+    backend.expectOne('/api/exercises').flush({ error: 'No autenticado' }, { status: 401, statusText: 'Unauthorized', headers: TOKEN_INVALIDO });
+
+    expect(auth.getToken()).toBeNull();
+  });
+
+  it('guarda el token renovado que llega en cualquier respuesta', () => {
+    const { http, backend, auth } = montar('token-viejo');
+
+    http.get('/api/sessions').subscribe();
+    backend.expectOne('/api/sessions').flush([], { headers: { 'X-Token-Renovado': 'token-nuevo' } });
+
+    expect(auth.getToken()).toBe('token-nuevo');
+    expect(localStorage.getItem('lw_token')).toBe('token-nuevo');
+  });
+
+  it('no guarda un token renovado si la sesión se cerró mientras la petición volaba', () => {
+    const { http, backend, auth } = montar('token-viejo');
+
+    http.get('/api/sessions').subscribe();
+    auth.logout();
+    backend.expectOne('/api/sessions').flush([], { headers: { 'X-Token-Renovado': 'token-nuevo' } });
 
     expect(auth.getToken()).toBeNull();
   });
@@ -63,7 +103,7 @@ describe('authInterceptor', () => {
     const { http, backend, auth } = montar('token-caducado');
 
     http.patch('/api/auth/me', { name: 'David' }).subscribe({ error: () => undefined });
-    backend.expectOne('/api/auth/me').flush({ error: 'No autenticado' }, { status: 401, statusText: 'Unauthorized' });
+    backend.expectOne('/api/auth/me').flush({ error: 'No autenticado' }, { status: 401, statusText: 'Unauthorized', headers: TOKEN_INVALIDO });
 
     expect(auth.getToken()).toBeNull();
   });

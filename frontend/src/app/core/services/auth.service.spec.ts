@@ -99,13 +99,71 @@ describe('AuthService: arrancar con una sesión guardada', () => {
     expect(auth.currentUser()?.name).toBe('David');
   });
 
+  it('no espera al servidor para arrancar cuando ya hay usuario guardado', async () => {
+    localStorage.setItem('lw_token', 'token-valido');
+    localStorage.setItem('lw_user', JSON.stringify(USUARIO));
+    const { auth, http } = montar();
+
+    await auth.init();
+
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(auth.currentUser()?.name).toBe('David');
+    http.expectOne('/api/auth/me');
+  });
+
+  it('revalida por detrás y actualiza el usuario guardado', async () => {
+    localStorage.setItem('lw_token', 'token-valido');
+    localStorage.setItem('lw_user', JSON.stringify(USUARIO));
+    const { auth, http } = montar();
+
+    await auth.init();
+    http.expectOne('/api/auth/me').flush({ ...USUARIO, name: 'David B' });
+
+    await vi.waitFor(() => expect(auth.currentUser()?.name).toBe('David B'));
+  });
+
+  it('no cierra la sesión ni toca el entreno cuando /me contesta 503 porque falta la cuenta', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem('lw_token', 'token-valido');
+    localStorage.setItem('lw_user', JSON.stringify(USUARIO));
+    const { auth, draft, http, navegaciones } = montar();
+    draft.added.set([EJERCICIO]);
+
+    await auth.init();
+    http
+      .expectOne('/api/auth/me')
+      .flush({ error: 'Tu cuenta no está disponible' }, { status: 503, statusText: 'Service Unavailable' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(auth.getToken()).toBe('token-valido');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(draft.added().length).toBe(1);
+    expect(navegaciones).toEqual([]);
+    expect(localStorage.getItem('lw_sesion_cerrada')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('no cierra la sesión por un 401 de /me sin la marca de token inválido', async () => {
+    localStorage.setItem('lw_token', 'token-valido');
+    const { auth, http } = montar();
+
+    const init = auth.init();
+    http.expectOne('/api/auth/me').flush({ error: 'otro motivo' }, { status: 401, statusText: 'Unauthorized' });
+    await init;
+
+    expect(auth.getToken()).toBe('token-valido');
+  });
+
   it('cierra la sesión cuando el servidor rechaza el token', async () => {
     localStorage.setItem('lw_token', 'token-caducado');
     localStorage.setItem('lw_user', JSON.stringify(USUARIO));
     const { auth, http, navegaciones } = montar();
 
     const init = auth.init();
-    http.expectOne('/api/auth/me').flush({ error: 'No autenticado' }, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne('/api/auth/me').flush(
+      { error: 'No autenticado' },
+      { status: 401, statusText: 'Unauthorized', headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"' } },
+    );
     await init;
 
     expect(auth.getToken()).toBeNull();
@@ -153,6 +211,33 @@ describe('AuthService: arrancar con una sesión guardada', () => {
     await init;
 
     expect(JSON.parse(localStorage.getItem('lw_user')!).id).toBe('u-david');
+  });
+});
+
+describe('AuthService: token renovado', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('guarda el token nuevo si la sesión sigue siendo la misma', () => {
+    localStorage.setItem('lw_token', 'token-viejo');
+    const { auth } = montar();
+
+    auth.guardarTokenRenovado('token-viejo', 'token-nuevo');
+
+    expect(auth.getToken()).toBe('token-nuevo');
+    expect(localStorage.getItem('lw_token')).toBe('token-nuevo');
+  });
+
+  it('ignora el token nuevo si entretanto se cerró la sesión', () => {
+    localStorage.setItem('lw_token', 'token-viejo');
+    const { auth } = montar();
+    auth.logout();
+
+    auth.guardarTokenRenovado('token-viejo', 'token-nuevo');
+
+    expect(auth.getToken()).toBeNull();
   });
 });
 

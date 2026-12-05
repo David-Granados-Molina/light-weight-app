@@ -12,7 +12,8 @@ import { dashboardRouter } from './routes/dashboard';
 import { progressRouter } from './routes/progress';
 import { adminRouter } from './routes/admin';
 import { dietRouter } from './routes/diet';
-import { requireAuth } from './middleware/requireAuth';
+import { CABECERA_TOKEN_INVALIDO, requireAuth } from './middleware/requireAuth';
+import { CABECERA_TOKEN_RENOVADO, renovarToken } from './middleware/renovarToken';
 import { describeMailConfig } from './lib/mailer';
 import { requireAdmin } from './middleware/requireAdmin';
 
@@ -43,7 +44,15 @@ const app = express();
 // con la misma IP y los límites de abajo echarían a todo el mundo a la vez.
 app.set('trust proxy', 1);
 
-app.use(cors({ origin: process.env.CORS_ORIGIN ?? 'http://localhost:4200' }));
+// Frontend y API viven en dominios distintos: el navegador oculta a la página
+// toda cabecera de respuesta que no esté aquí, y sin ellas ni la señal de token
+// inválido ni el token renovado llegarían al cliente en producción.
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN ?? 'http://localhost:4200',
+    exposedHeaders: [CABECERA_TOKEN_INVALIDO, CABECERA_TOKEN_RENOVADO],
+  }),
+);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -79,15 +88,17 @@ app.use('/api/auth/test-login', limite(60, 30));
 
 app.use('/api/auth', authRouter);
 
-app.use('/api/exercises', requireAuth, exercisesRouter);
-app.use('/api/exercise-profiles', requireAuth, exerciseProfilesRouter);
-app.use('/api/exercise-images', requireAuth, exerciseImagesRouter);
-app.use('/api/routines', requireAuth, routinesRouter);
-app.use('/api/sessions', requireAuth, sessionsRouter);
-app.use('/api/dashboard', requireAuth, dashboardRouter);
-app.use('/api/progress', requireAuth, progressRouter);
-app.use('/api/diet', requireAuth, dietRouter);
-app.use('/api/admin', requireAuth, requireAdmin, adminRouter);
+const autenticado = [requireAuth, renovarToken];
+
+app.use('/api/exercises', autenticado, exercisesRouter);
+app.use('/api/exercise-profiles', autenticado, exerciseProfilesRouter);
+app.use('/api/exercise-images', autenticado, exerciseImagesRouter);
+app.use('/api/routines', autenticado, routinesRouter);
+app.use('/api/sessions', autenticado, sessionsRouter);
+app.use('/api/dashboard', autenticado, dashboardRouter);
+app.use('/api/progress', autenticado, progressRouter);
+app.use('/api/diet', autenticado, dietRouter);
+app.use('/api/admin', autenticado, requireAdmin, adminRouter);
 
 // Cierra la cadena: cualquier error que llegue por next(err) sale como 500 con
 // cuerpo JSON, en vez de como el HTML por defecto de Express.

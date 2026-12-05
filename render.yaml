@@ -12,7 +12,7 @@ services:
       - key: JWT_SECRET
         sync: false
       - key: JWT_EXPIRES_IN
-        value: 180d
+        value: 365d
       - key: RESEND_API_KEY
         sync: false
       # Mientras el remitente sea la dirección compartida de Resend, TODOS los

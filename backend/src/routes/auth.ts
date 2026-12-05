@@ -7,6 +7,7 @@ import { compareLoginCode, hashLoginCode, signToken, tocaRenovar, tokenDeLaPetic
 import { CodeDelivery, sendLoginCodeEmail } from '../lib/mailer';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/requireAuth';
+import { renovarToken } from '../middleware/renovarToken';
 
 export const authRouter = Router();
 
@@ -147,6 +148,9 @@ authRouter.post('/verify-code', asyncHandler(async (req, res) => {
   res.json({ token: signToken(user.id), user: toPublicUser(user) });
 }));
 
+/** La demo la emite cualquiera sin autenticar: no necesita persistir. */
+const CADUCIDAD_DEMO = '12h';
+
 /**
  * Acceso directo a la cuenta de demostración, sin email ni código.
  *
@@ -157,12 +161,14 @@ authRouter.post('/test-login', asyncHandler(async (_req, res) => {
   const user = await prisma.user.findUnique({ where: { email: TEST_USER_EMAIL } });
   if (!user) return res.status(404).json({ error: 'La cuenta de prueba no está disponible.' });
 
-  res.json({ token: signToken(user.id), user: toPublicUser(user) });
+  res.json({ token: signToken(user.id, CADUCIDAD_DEMO), user: toPublicUser(user) });
 }));
 
-authRouter.get('/me', requireAuth, asyncHandler(async (req, res) => {
+authRouter.get('/me', requireAuth, renovarToken, asyncHandler(async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.userId! } });
-  if (!user) return res.status(401).json({ error: 'No autenticado' });
+  // El token es válido (lo dice `requireAuth`); lo que falta es la fila. Pasa con un
+  // reseed o una restauración de la base, y no es motivo para cerrar la sesión.
+  if (!user) return res.status(503).json({ error: 'Tu cuenta no está disponible ahora mismo. Vuelve a intentarlo en un momento.' });
 
   // La sesión que se usa no caduca: se renueva sola antes de llegar al final.
   const token = tokenDeLaPeticion(req.header('authorization'));
@@ -181,7 +187,7 @@ const updateMeSchema = z.object({
   themeColor: z.enum(THEME_COLORS as [string, ...string[]]).nullable().optional(),
 });
 
-authRouter.patch('/me', requireAuth, asyncHandler(async (req, res) => {
+authRouter.patch('/me', requireAuth, renovarToken, asyncHandler(async (req, res) => {
   const parsed = updateMeSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 

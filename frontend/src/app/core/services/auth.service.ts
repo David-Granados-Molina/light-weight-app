@@ -1,8 +1,9 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom, Observable, tap, timeout } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
+import { esTokenRechazado } from '../config/sesion.config';
 import { AuthResponse, AuthUser, MeResponse, RequestCodeResponse, UpdateProfileInput } from '../models/auth.model';
 import { WorkoutDraftStore } from './workout-draft.store';
 
@@ -133,16 +134,35 @@ export class AuthService {
   private async loadCurrentUser(): Promise<void> {
     if (!this.token()) return;
 
-    // El perfil guardado vale para pintar la pantalla mientras se confirma.
     const guardado = this.usuarioGuardado();
-    if (guardado) this.currentUser.set(guardado);
+    if (guardado) {
+      // Con el perfil guardado hay con qué pintar: esperar a un servidor
+      // dormido solo dejaría la pantalla en blanco hasta 8 segundos.
+      this.currentUser.set(guardado);
+      void this.revalidar();
+      return;
+    }
 
+    // Sin perfil guardado no se sabe ni el nombre ni si es admin, y los guards
+    // deciden con eso: ahí sí se espera.
     await this.revalidar();
   }
 
   /**
-   * Comprueba la sesión contra el servidor. Solo un 401 —el servidor diciendo
-   * que ese token no vale— cierra la sesión. Un fallo de red, un 500 o una
+   * El servidor renueva el token en cualquier respuesta autenticada. Si mientras
+   * tanto se cerró la sesión o entró otra, esa respuesta ya no es de esta sesión
+   * y no puede resucitarla.
+   */
+  guardarTokenRenovado(tokenUsado: string, tokenNuevo: string): void {
+    if (this.token() !== tokenUsado) return;
+
+    this.escribir(TOKEN_KEY, tokenNuevo);
+    this.token.set(tokenNuevo);
+  }
+
+  /**
+   * Comprueba la sesión contra el servidor. Solo un 401 marcado como token
+   * inválido cierra la sesión. Un fallo de red, un 500 o una
    * espera demasiado larga dejan la sesión como está y se vuelve a intentar.
    */
   private async revalidar(intento = 0): Promise<void> {
@@ -164,7 +184,7 @@ export class AuthService {
       this.draftStore.adoptar(user.id);
       this.borrar(MOTIVO_KEY);
     } catch (err) {
-      if (this.tokenRechazado(err)) {
+      if (esTokenRechazado(err)) {
         this.cerrarSesion('rechazada');
         return;
       }
@@ -188,10 +208,6 @@ export class AuthService {
     if (this.reintento === null) return;
     clearTimeout(this.reintento);
     this.reintento = null;
-  }
-
-  private tokenRechazado(err: unknown): boolean {
-    return err instanceof HttpErrorResponse && err.status === 401;
   }
 
   private usuarioGuardado(): AuthUser | null {

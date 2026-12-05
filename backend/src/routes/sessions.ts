@@ -103,6 +103,53 @@ sessionsRouter.get('/last', asyncHandler(async (req, res) => {
   res.json(result);
 }));
 
+// GET /api/sessions/records?exerciseIds=id1,id2,... -> el tope de cada ejercicio
+//
+// Es lo que la pantalla de entreno enseña como "Mejor: 7 kg". Se calcula en el
+// servidor porque, si no, el móvil tendría que bajarse el histórico entero de
+// cada ejercicio solo para quedarse con un número.
+sessionsRouter.get('/records', asyncHandler(async (req, res) => {
+  const userId = req.userId!;
+  const ids = String(req.query.exerciseIds ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+
+  const records: Record<string, { peso: number | null; reps: number | null; tiempo: number | null }> = {};
+  for (const id of ids) records[id] = { peso: null, reps: null, tiempo: null };
+  if (!ids.length) return res.json(records);
+
+  const topes = await prisma.sessionSet.groupBy({
+    by: ['sessionExerciseId'],
+    where: { sessionExercise: { exerciseId: { in: ids }, session: { userId } } },
+    _max: { weight: true, reps: true, time: true },
+  });
+
+  // El agrupado va por serie, no por ejercicio: hay que volver a juntar cada
+  // tope con el ejercicio al que pertenece.
+  const deQuienEs = await prisma.sessionExercise.findMany({
+    where: { id: { in: topes.map((t) => t.sessionExerciseId) } },
+    select: { id: true, exerciseId: true },
+  });
+  const ejercicioDe = new Map(deQuienEs.map((se) => [se.id, se.exerciseId]));
+
+  const mayor = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+
+  for (const tope of topes) {
+    const exerciseId = ejercicioDe.get(tope.sessionExerciseId);
+    if (!exerciseId || !records[exerciseId]) continue;
+
+    const previo = records[exerciseId];
+    records[exerciseId] = {
+      peso: mayor(previo.peso, tope._max.weight),
+      reps: mayor(previo.reps, tope._max.reps),
+      tiempo: mayor(previo.tiempo, tope._max.time),
+    };
+  }
+
+  res.json(records);
+}));
+
 // GET /api/sessions/by-date/:date -> entreno existente ese día (para editarlo), o 404 si no hay
 sessionsRouter.get('/by-date/:date', asyncHandler(async (req, res) => {
   const userId = req.userId!;

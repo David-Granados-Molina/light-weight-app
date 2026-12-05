@@ -15,7 +15,7 @@ if (JWT_SECRET === SECRETO_DE_APAÑO) {
   }
   console.warn('[auth] Sin JWT_SECRET: se usa el secreto de desarrollo. No vale para producción.');
 }
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '180d';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN ?? '365d';
 
 /**
  * Versión del formato de sesión. Va dentro del token y se comprueba al validarlo:
@@ -39,16 +39,17 @@ export function compareLoginCode(code: string, hash: string): Promise<boolean> {
   return bcrypt.compare(code, hash);
 }
 
-export function signToken(userId: string): string {
+export function signToken(userId: string, expiresIn: string = JWT_EXPIRES_IN): string {
   return jwt.sign({ sub: userId, v: AUTH_TOKEN_VERSION }, JWT_SECRET, {
-    expiresIn: JWT_EXPIRES_IN,
+    expiresIn,
   } as jwt.SignOptions);
 }
 
 /**
  * Un token que no se renueva caduca a la mitad de un entreno, sin aviso y sin
  * forma de volver a entrar sin pedir otro código. Mientras la sesión se use, se
- * renueva sola: pasada la mitad de su vida, `/me` devuelve uno nuevo.
+ * renueva sola: pasada la mitad de su vida, cualquier respuesta autenticada
+ * lleva uno nuevo (ver `renovarToken`).
  *
  * El margen sale de la vida del propio token y no de una constante, para que
  * cambiar `JWT_EXPIRES_IN` no deje a `/me` renovando en cada petición.

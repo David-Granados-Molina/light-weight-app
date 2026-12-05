@@ -5,6 +5,13 @@ import { API_BASE_URL } from '../config/api.config';
 import { Category, InputType } from '../models/exercise.model';
 import { SessionInput, SessionSet, WorkoutSession } from '../models/session.model';
 
+/** Lo máximo que se ha hecho nunca en un ejercicio. */
+export interface RecordEjercicio {
+  peso: number | null;
+  reps: number | null;
+  tiempo: number | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SessionService {
   private readonly http = inject(HttpClient);
@@ -45,6 +52,18 @@ export class SessionService {
     return this.http.get<
       Record<string, { date: string; sets: SessionSet[]; inputTypeOverride: InputType | null } | null>
     >(`${this.baseUrl}/last`, {
+      params: { exerciseIds: exerciseIds.join(',') },
+    });
+  }
+
+  /**
+   * El tope de cada ejercicio, para enseñar "Mejor: 7 kg" mientras se entrena.
+   * Se calcula en el servidor: bajarse el histórico entero para quedarse con
+   * un número no compensa.
+   */
+  getRecords(exerciseIds: string[]): Observable<Record<string, RecordEjercicio>> {
+    if (!exerciseIds.length) return of({});
+    return this.http.get<Record<string, RecordEjercicio>>(`${this.baseUrl}/records`, {
       params: { exerciseIds: exerciseIds.join(',') },
     });
   }

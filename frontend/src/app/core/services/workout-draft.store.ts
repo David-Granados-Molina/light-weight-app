@@ -5,11 +5,18 @@ export interface SetEntry {
   weight?: number;
   reps?: number;
   time?: number;
+  /**
+   * Marcada como hecha durante el entreno guiado. Solo vive en el borrador: es
+   * lo que rellena el círculo y arranca el descanso, no un dato del entreno.
+   */
+  hecha?: boolean;
 }
 
 export interface AddedExercise {
   exercise: Exercise;
   sets: SetEntry[];
+  /** Lo que manda la rutina: "Plan: 3 × 12" sale de estos tres. */
+  targetSets?: number;
   targetRepsMin?: number;
   targetRepsMax?: number;
   targetRIR?: number;
@@ -34,6 +41,9 @@ interface DraftSnapshot {
   added: AddedExercise[];
   selectedRoutineId: string | null;
   editingSessionId: string | null;
+  comenzadoEn: string | null;
+  indiceActual: number;
+  notas: string | null;
 }
 
 const STORAGE_KEY = 'lw_workout_draft';
@@ -63,6 +73,19 @@ export class WorkoutDraftStore {
   readonly committed = signal(false);
 
   /**
+   * Cuándo empezó el entreno, en ISO. De aquí sale el cronómetro de la pantalla
+   * guiada, y se guarda con la sesión. Persistido: si el móvil se bloquea a
+   * mitad de entreno, al volver el reloj sigue donde estaba y no en cero.
+   */
+  readonly comenzadoEn = signal<string | null>(null);
+
+  /** Qué ejercicio se está enseñando en la pantalla guiada. */
+  readonly indiceActual = signal(0);
+
+  /** La nota de la sesión entera, la que pide el botón "Añadir nota". */
+  readonly notas = signal<string | null>(null);
+
+  /**
    * De quién es el borrador. Lo marca la sesión al entrar: si quien entra es
    * otra persona, el entreno a medias se descarta; si es la misma, se conserva
    * aunque por el camino se haya cerrado la sesión.
@@ -82,6 +105,9 @@ export class WorkoutDraftStore {
         added: this.added(),
         selectedRoutineId: this.selectedRoutineId(),
         editingSessionId: this.editingSessionId(),
+        comenzadoEn: this.comenzadoEn(),
+        indiceActual: this.indiceActual(),
+        notas: this.notas(),
       });
     });
   }
@@ -96,6 +122,14 @@ export class WorkoutDraftStore {
     this.selectedRoutineId.set(null);
     this.editingSessionId.set(null);
     this.committed.set(false);
+    this.comenzadoEn.set(null);
+    this.indiceActual.set(0);
+    this.notas.set(null);
+  }
+
+  /** Arranca el cronómetro, si no lo estaba ya: volver a entrar no lo reinicia. */
+  comenzar(): void {
+    if (!this.comenzadoEn()) this.comenzadoEn.set(new Date().toISOString());
   }
 
   resetAll(): void {
@@ -114,6 +148,9 @@ export class WorkoutDraftStore {
       this.added.set(snapshot.added ?? []);
       this.selectedRoutineId.set(snapshot.selectedRoutineId ?? null);
       this.editingSessionId.set(snapshot.editingSessionId ?? null);
+      this.comenzadoEn.set(snapshot.comenzadoEn ?? null);
+      this.indiceActual.set(snapshot.indiceActual ?? 0);
+      this.notas.set(snapshot.notas ?? null);
     } catch {
       // localStorage no disponible o datos corruptos: se ignora y se parte de cero
     }

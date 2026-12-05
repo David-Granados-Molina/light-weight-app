@@ -1,20 +1,15 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, retry, throwError, timer } from 'rxjs';
+import { catchError, retry, tap, throwError, timer } from 'rxjs';
+import { CABECERA_TOKEN_RENOVADO, esTokenRechazado } from '../config/sesion.config';
 import { AuthService } from '../services/auth.service';
 
 /**
  * En el gimnasio la cobertura va y viene, y la API gratuita de Render se
  * duerme: un fallo suelto no significa que pase nada malo. Se reintenta lo que
- * se puede repetir sin consecuencias —las lecturas— y solo un 401, que es el
- * servidor diciendo que el token no vale, cierra la sesión.
- *
- * `SIN_SESION` son las tres rutas por las que se entra: un 401 ahí es "ese
- * código no vale", no "tu sesión ha caducado". El resto de `/auth`, como
- * guardar el perfil, sí es sesión abierta y se trata como tal.
+ * se puede repetir sin consecuencias —las lecturas— y solo un 401 que la API
+ * marca como token inválido cierra la sesión.
  */
-const SIN_SESION = ['/auth/request-code', '/auth/verify-code', '/auth/test-login'];
-
 const REINTENTOS = 2;
 const ESPERA_BASE_MS = 800;
 
@@ -37,10 +32,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       count: req.method === 'GET' ? REINTENTOS : 0,
       delay: (err, intento) => (esPasajero(err) ? timer(intento * ESPERA_BASE_MS) : throwError(() => err)),
     }),
+    tap((evento) => {
+      const renovado = evento instanceof HttpResponse ? evento.headers.get(CABECERA_TOKEN_RENOVADO) : null;
+      if (renovado && token) authService.guardarTokenRenovado(token, renovado);
+    }),
     catchError((err) => {
-      if (err.status === 401 && !SIN_SESION.some((ruta) => req.url.includes(ruta))) {
-        authService.cerrarSesion('rechazada');
-      }
+      if (esTokenRechazado(err)) authService.cerrarSesion('rechazada');
       return throwError(() => err);
     }),
   );
