@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router } from '@angular/router';
 import { RoutineService } from '../../core/services/routine.service';
 import { Routine } from '../../core/models/routine.model';
-import { WorkoutDraftStore, AddedExercise } from '../../core/services/workout-draft.store';
+import { AddedExercise, Calentamiento, WorkoutDraftStore } from '../../core/services/workout-draft.store';
 import { CATEGORY_LABEL } from '../../core/models/labels';
+import { planDe } from './columnas';
 
 /**
  * La puerta de "registrar entreno hoy": o se carga una rutina guardada, o se
@@ -26,6 +27,7 @@ export class InicioEntreno {
   private readonly draft = inject(WorkoutDraftStore);
 
   readonly categoryLabel = CATEGORY_LABEL;
+  readonly planDe = planDe;
 
   readonly rutinas = signal<Routine[]>([]);
   readonly cargando = signal(true);
@@ -89,17 +91,25 @@ export class InicioEntreno {
       restSeconds: re.restSeconds,
     }));
 
-    this.arrancar(ejercicios, rutina.id);
+    this.arrancar(ejercicios, rutina.id, {
+      texto: rutina.warmupDescription?.trim() || null,
+      videoUrl: rutina.warmupVideoUrl || null,
+    });
   }
 
   entrenoLibre(): void {
-    this.arrancar([], null);
+    this.arrancar([], null, null);
   }
 
-  private arrancar(ejercicios: AddedExercise[], routineId: string | null): void {
+  private arrancar(
+    ejercicios: AddedExercise[],
+    routineId: string | null,
+    calentamiento: Calentamiento | null,
+  ): void {
     this.draft.reset();
     this.draft.added.set(ejercicios);
     this.draft.selectedRoutineId.set(routineId);
+    this.draft.calentamiento.set(calentamiento?.texto || calentamiento?.videoUrl ? calentamiento : null);
     this.draft.comenzar();
     this.router.navigate(['/entrenar/sesion']);
   }

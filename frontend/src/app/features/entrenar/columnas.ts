@@ -62,3 +62,9 @@ export function reloj(segundos: number): string {
   const s = seguro % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+/** "3 × 12" o "3 × 10–12": sin el rango de adorno cuando no hay rango. */
+export function planDe(series: number, repsMin: number, repsMax?: number | null): string {
+  const reps = repsMax && repsMax !== repsMin ? `${repsMin}–${repsMax}` : `${repsMin}`;
+  return `${series} × ${reps}`;
+}

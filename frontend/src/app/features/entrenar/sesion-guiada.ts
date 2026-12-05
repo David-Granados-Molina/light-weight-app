@@ -13,7 +13,7 @@ import { videoEmbedUrl } from '../../core/utils/video';
 import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { MapaMuscular } from '../../shared/components/mapa-muscular/mapa-muscular';
-import { Columna, columnasDe, formatearValor, reloj, valorDe } from './columnas';
+import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
 import { Deslizable } from './deslizable';
 
 interface UltimaVez {
@@ -61,6 +61,8 @@ export class SesionGuiada {
   readonly notas = this.draft.notas;
 
   readonly buscadorAbierto = signal(false);
+  readonly calentamientoAbierto = signal(false);
+  readonly confirmarQuitar = signal(false);
   readonly notaAbierta = signal(false);
   readonly musculosAbiertos = signal(false);
   readonly confirmarFin = signal(false);
@@ -100,12 +102,7 @@ export class SesionGuiada {
     const ejercicio = this.actual();
     if (!ejercicio?.targetSets || !ejercicio.targetRepsMin) return null;
 
-    const reps =
-      ejercicio.targetRepsMax && ejercicio.targetRepsMax !== ejercicio.targetRepsMin
-        ? `${ejercicio.targetRepsMin}–${ejercicio.targetRepsMax}`
-        : `${ejercicio.targetRepsMin}`;
-
-    return `${ejercicio.targetSets} × ${reps}`;
+    return planDe(ejercicio.targetSets, ejercicio.targetRepsMin, ejercicio.targetRepsMax);
   });
 
   readonly ultimaVezTexto = computed(() => {
@@ -139,6 +136,13 @@ export class SesionGuiada {
     return [...new Set(todos)].filter((m) => !principales.has(m));
   });
 
+  readonly calentamiento = this.draft.calentamiento;
+
+  readonly videoCalentamiento = computed(() => {
+    const embed = videoEmbedUrl(this.calentamiento()?.videoUrl);
+    return embed ? this.sanitizer.bypassSecurityTrustResourceUrl(embed) : null;
+  });
+
   readonly videoActual = computed(() => {
     const ejercicio = this.actual();
     const embed = videoEmbedUrl(ejercicio?.videoUrl);
@@ -157,6 +161,13 @@ export class SesionGuiada {
 
   constructor() {
     if (!this.draft.comenzadoEn()) this.draft.comenzar();
+
+    // El calentamiento se enseña solo, y una vez: es lo primero del entreno y
+    // dejarlo detrás de un botón es garantizar que nadie lo lea.
+    if (this.calentamiento() && !this.draft.calentamientoVisto()) {
+      this.calentamientoAbierto.set(true);
+      this.draft.calentamientoVisto.set(true);
+    }
 
     // Un solo tic para todo: el cronómetro de arriba y el descanso de abajo
     // leen el mismo instante, así que no pueden ir desacompasados.
@@ -313,6 +324,7 @@ export class SesionGuiada {
   }
 
   quitarEjercicio(): void {
+    this.confirmarQuitar.set(false);
     const indice = this.indice();
     this.ejercicios.update((lista) => lista.filter((_, i) => i !== indice));
     this.indice.set(Math.max(0, Math.min(indice, this.ejercicios().length - 1)));

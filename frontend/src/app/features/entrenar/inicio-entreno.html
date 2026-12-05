@@ -23,7 +23,7 @@
         @for (ejercicio of rutina.exercises; track ejercicio.id) {
           <li class="resumen-ejercicio">
             <span class="resumen-nombre">{{ ejercicio.exercise.name }}</span>
-            <span class="resumen-plan">{{ ejercicio.targetSets }} × {{ ejercicio.targetRepsMin }}–{{ ejercicio.targetRepsMax }}</span>
+            <span class="resumen-plan">{{ planDe(ejercicio.targetSets, ejercicio.targetRepsMin, ejercicio.targetRepsMax) }}</span>
           </li>
         }
       </ol>

@@ -44,6 +44,13 @@ interface DraftSnapshot {
   comenzadoEn: string | null;
   indiceActual: number;
   notas: string | null;
+  calentamiento: Calentamiento | null;
+}
+
+/** Lo que la rutina manda hacer antes de empezar. */
+export interface Calentamiento {
+  texto: string | null;
+  videoUrl: string | null;
 }
 
 const STORAGE_KEY = 'lw_workout_draft';
@@ -86,6 +93,16 @@ export class WorkoutDraftStore {
   readonly notas = signal<string | null>(null);
 
   /**
+   * El calentamiento se copia aquí al cargar la rutina en vez de consultarlo
+   * cada vez: si el servidor está dormido justo cuando vas a calentar, el
+   * calentamiento tiene que estar igualmente.
+   */
+  readonly calentamiento = signal<Calentamiento | null>(null);
+
+  /** Se enseña una vez al empezar; luego queda a un toque, no en medio. */
+  readonly calentamientoVisto = signal(false);
+
+  /**
    * De quién es el borrador. Lo marca la sesión al entrar: si quien entra es
    * otra persona, el entreno a medias se descarta; si es la misma, se conserva
    * aunque por el camino se haya cerrado la sesión.
@@ -108,6 +125,7 @@ export class WorkoutDraftStore {
         comenzadoEn: this.comenzadoEn(),
         indiceActual: this.indiceActual(),
         notas: this.notas(),
+        calentamiento: this.calentamiento(),
       });
     });
   }
@@ -125,6 +143,8 @@ export class WorkoutDraftStore {
     this.comenzadoEn.set(null);
     this.indiceActual.set(0);
     this.notas.set(null);
+    this.calentamiento.set(null);
+    this.calentamientoVisto.set(false);
   }
 
   /** Arranca el cronómetro, si no lo estaba ya: volver a entrar no lo reinicia. */
@@ -151,6 +171,7 @@ export class WorkoutDraftStore {
       this.comenzadoEn.set(snapshot.comenzadoEn ?? null);
       this.indiceActual.set(snapshot.indiceActual ?? 0);
       this.notas.set(snapshot.notas ?? null);
+      this.calentamiento.set(snapshot.calentamiento ?? null);
     } catch {
       // localStorage no disponible o datos corruptos: se ignora y se parte de cero
     }
