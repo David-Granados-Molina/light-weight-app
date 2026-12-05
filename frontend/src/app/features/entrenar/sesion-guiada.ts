@@ -248,9 +248,19 @@ export class SesionGuiada {
    */
   marcar(indiceSerie: number): void {
     const estaba = this.actual()?.sets[indiceSerie]?.hecha ?? false;
+    const campos = this.columnas().map((c) => c.campo);
 
     this.cambiarSeries((series) =>
-      series.map((serie, i) => (i === indiceSerie ? { ...serie, hecha: !estaba } : serie)),
+      series.map((serie, i) => {
+        if (i !== indiceSerie) return serie;
+        if (estaba) return { ...serie, hecha: false };
+
+        // Lo que se ve en la fila es lo que se guarda: un cero sin tocar es un
+        // cero de verdad, no un hueco. Si no, marcar sin teclear no apunta nada.
+        const concreta: SetEntry = { ...serie, hecha: true };
+        for (const campo of campos) concreta[campo] ??= 0;
+        return concreta;
+      }),
     );
 
     if (estaba) this.saltarDescanso();

@@ -71,14 +71,34 @@ Abajo:
 - Rejilla de tarjetas con la imagen, el nombre, el músculo y el material, y un
   `+` en la esquina para añadirlo.
 
+## Estado
+
+Hecho y probado en local: las dos entradas (rutina y entreno libre), la
+pantalla guiada entera (cronómetro, contador de series, chips para saltar de
+ejercicio, plan, última vez, mejor marca, series con `−`/`+`, el check que
+arranca el descanso, deslizar para borrar o copiar, anterior y siguiente, las
+dos acciones a todo el ancho), la barra de descanso, la tarjeta de músculos,
+el calentamiento de la rutina y el buscador a pantalla completa con favoritos.
+El entreno se guarda con su hora de inicio y su duración.
+
 ## Lo que hay que resolver
 
-- **1.424 ejercicios no caben en una respuesta** (el catálogo entero son 1,4 MB).
-  La búsqueda y los filtros van en el servidor: ya están en
-  `GET /api/exercises` (`q`, `category`, `bodyPart`, `equipment`, `type`,
-  `limit`, `offset`) y `GET /api/exercises/filtros`.
-- **Favoritos** necesitan guardarse por usuario: tabla y endpoints nuevos.
-- **La duración del entreno** no se guarda hoy: `WorkoutSession` no tiene ni
-  comienzo ni duración.
-- **La silueta con los músculos** necesita un dibujo propio: el de la maqueta es
-  de otra aplicación y no se puede usar.
+- ~~1.424 ejercicios no caben en una respuesta.~~ Resuelto: la búsqueda y los
+  filtros van en el servidor (`GET /api/exercises` con `q`, `category`,
+  `bodyPart`, `equipment`, `type`, `soloFavoritos`, `limit`, `offset`, y
+  `GET /api/exercises/filtros` para los valores de los chips).
+- ~~Favoritos por usuario.~~ Resuelto: tabla `ExerciseFavorite` y tres
+  endpoints.
+- ~~La duración del entreno no se guardaba.~~ Resuelto: `startedAt` y
+  `durationSec` en `WorkoutSession`.
+- ~~La silueta con los músculos.~~ Resuelta: dibujada a mano para el proyecto,
+  sin licencia de terceros que cumplir.
+
+Queda pendiente:
+
+- **La galería y el formulario de rutinas siguen bajándose el catálogo entero**
+  (`exerciseService.getAll()`), que ahora son 1,4 MB. Tienen que pasar al
+  buscador paginado como ya hizo la pantalla de entreno.
+- **Los kilos con decimales se escriben con punto** en el historial
+  (`202.5kg` en vez de `202,5 kg`): `formatSet()` de `core/utils/format.ts` no
+  usa `formatNumber()`. Es anterior a la versión 2.

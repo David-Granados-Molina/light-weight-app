@@ -1,10 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { RoutineService } from '../../core/services/routine.service';
-import { Routine } from '../../core/models/routine.model';
+import { Routine, RoutineExercise } from '../../core/models/routine.model';
+import { SetEntry } from '../../core/services/workout-draft.store';
 import { AddedExercise, Calentamiento, WorkoutDraftStore } from '../../core/services/workout-draft.store';
 import { CATEGORY_LABEL } from '../../core/models/labels';
-import { planDe } from './columnas';
+import { columnasDe, planDe } from './columnas';
+
+/**
+ * Lo que la rutina manda ya escrito en la serie, para que entrar en el entreno
+ * y marcar la primera sin tocar nada apunte el plan y no un hueco en blanco.
+ * El tiempo no se rellena: una rutina habla de series y repeticiones, y poner
+ * segundos a ojo sería inventárselos.
+ */
+function serieDelPlan(re: RoutineExercise): SetEntry {
+  const campos = columnasDe(re.exercise.inputType).map((c) => c.campo);
+  const serie: SetEntry = {};
+
+  if (campos.includes('reps')) serie.reps = re.targetRepsMin;
+  if (campos.includes('weight')) serie.weight = re.targetWeight ?? 0;
+
+  return serie;
+}
 
 /**
  * La puerta de "registrar entreno hoy": o se carga una rutina guardada, o se
@@ -81,7 +98,7 @@ export class InicioEntreno {
 
     const ejercicios: AddedExercise[] = rutina.exercises.map((re) => ({
       exercise: re.exercise,
-      sets: Array.from({ length: re.targetSets }, () => ({})),
+      sets: Array.from({ length: re.targetSets }, () => serieDelPlan(re)),
       targetSets: re.targetSets,
       targetRepsMin: re.targetRepsMin,
       targetRepsMax: re.targetRepsMax,
