@@ -20,3 +20,6 @@ dist/
 /DESIGN.md
 /HANDOFF.md
 /PRODUCT.md
+
+# Imagenes de Gym visual: no son libres, se quedan fuera del repositorio
+frontend/public/exercises/*.jpg

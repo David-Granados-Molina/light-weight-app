@@ -250,12 +250,27 @@ model Exercise {
   imageUrl         String?
   imageAuthor      String?
   imageLicense     String?
+  /// Nombre original en inglés de los importados: se busca también por él, que
+  /// media España llama "bench press" al press de banca.
+  nameEn           String?
+  /// Clasificación que trae el catálogo importado, en crudo y en inglés. Se
+  /// traduce al pintarla; guardarla ya traducida ataría los filtros al idioma.
+  bodyPart         String?
+  equipment        String?
+  target           String?
+  /// Cómo se hace, en español y en pasos. Es común a todos: lo que cada uno
+  /// apunte sigue yendo a su ficha personal.
+  instructions     String?
+  /// De dónde salió: null es del catálogo de siempre.
+  source           String?
   createdAt        DateTime          @default(now())
   routineExercises RoutineExercise[]
   sessionExercises SessionExercise[]
   profiles         ExerciseProfile[]
 
   @@unique([createdById, name])
+  @@index([bodyPart])
+  @@index([equipment])
 }
 
 model Routine {

@@ -28,20 +28,66 @@ const exerciseSchema = z.object({
 const vacioANull = <T>(valor: T | '' | undefined): T | null | undefined =>
   valor === '' ? null : valor;
 
-// GET /api/exercises?category=gym|calistenia&q=texto
+/**
+ * El catálogo ya no cabe en una sola respuesta: con el importado son más de mil
+ * ejercicios, así que el buscador pide por páginas y filtra en el servidor.
+ * Sin `limit` se devuelve todo, como antes, para lo que todavía lo espera.
+ */
+const TOPE = 500;
+
+// GET /api/exercises?q=&category=&bodyPart=&equipment=&type=&limit=&offset=
 exercisesRouter.get('/', asyncHandler(async (req, res) => {
-  const { category, q } = req.query;
+  const { category, q, bodyPart, equipment, type } = req.query;
+  const limit = Math.min(Number(req.query.limit) || 0, TOPE);
+  const offset = Number(req.query.offset) || 0;
+
+  const texto = String(q ?? '').trim();
+  const where = {
+    ...visiblePara(req.userId!),
+    ...(category ? { category: category as 'gym' | 'calistenia' } : {}),
+    ...(type ? { type: type as 'empuje' | 'tiron' | 'pierna' | 'core' | 'cardio' } : {}),
+    ...(bodyPart ? { bodyPart: String(bodyPart) } : {}),
+    ...(equipment ? { equipment: String(equipment) } : {}),
+    // Se busca por los dos nombres: quien escribe "bench press" y quien escribe
+    // "press de banca" buscan lo mismo.
+    ...(texto
+      ? {
+          OR: [
+            { name: { contains: texto, mode: 'insensitive' as const } },
+            { nameEn: { contains: texto, mode: 'insensitive' as const } },
+          ],
+        }
+      : {}),
+  };
 
   const exercises = await prisma.exercise.findMany({
-    where: {
-      ...visiblePara(req.userId!),
-      ...(category ? { category: category as 'gym' | 'calistenia' } : {}),
-      ...(q ? { name: { contains: String(q) } } : {}),
-    },
+    where,
     orderBy: { name: 'asc' },
+    ...(limit ? { take: limit, skip: offset } : {}),
   });
 
-  res.json(exercises);
+  if (!limit) return res.json(exercises);
+
+  const total = await prisma.exercise.count({ where });
+  res.json({ items: exercises, total, offset, limit });
+}));
+
+// GET /api/exercises/filtros -> los valores que de verdad hay, para los chips
+exercisesRouter.get('/filtros', asyncHandler(async (req, res) => {
+  const visibles = { where: visiblePara(req.userId!) };
+
+  const [partes, equipos] = await Promise.all([
+    prisma.exercise.groupBy({ by: ['bodyPart'], _count: true, ...visibles }),
+    prisma.exercise.groupBy({ by: ['equipment'], _count: true, ...visibles }),
+  ]);
+
+  const limpia = (filas: { _count: number }[], clave: 'bodyPart' | 'equipment') =>
+    filas
+      .map((f) => ({ valor: (f as never as Record<string, string | null>)[clave], total: f._count }))
+      .filter((f): f is { valor: string; total: number } => !!f.valor)
+      .sort((a, b) => b.total - a.total);
+
+  res.json({ bodyParts: limpia(partes, 'bodyPart'), equipment: limpia(equipos, 'equipment') });
 }));
 
 exercisesRouter.get('/:id', asyncHandler(async (req, res) => {
