@@ -1,0 +1,296 @@
+<section class="sesion">
+  <header class="ses-barra">
+    <button type="button" class="ses-salir" (click)="confirmarSalir.set(true)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
+      <span class="ses-salir-texto">Inicio</span>
+    </button>
+
+    <p class="ses-reloj">
+      <span class="ses-tiempo">{{ reloj(transcurrido()) }}</span>
+      <span class="ses-series">{{ seriesHechas() }}/{{ seriesTotales() }} series</span>
+    </p>
+
+    <button type="button" class="ses-terminar" [disabled]="guardando()" (click)="pedirFin()">
+      {{ guardando() ? 'Guardando…' : 'Terminar' }}
+    </button>
+  </header>
+
+  @if (ejercicios().length) {
+    <nav class="ses-chips" aria-label="Ejercicios del entreno">
+      @for (ejercicio of ejercicios(); track ejercicio.exercise.id; let i = $index) {
+        <button
+          type="button"
+          class="ses-chip"
+          [class.chip-aqui]="i === indice()"
+          [class.chip-hecho]="hechasDe(ejercicio) === ejercicio.sets.length"
+          [attr.aria-current]="i === indice() ? 'true' : null"
+          (click)="irA(i)"
+        >
+          {{ ejercicio.exercise.name }}
+          <small>{{ hechasDe(ejercicio) }}/{{ ejercicio.sets.length }}</small>
+        </button>
+      }
+    </nav>
+  }
+
+  @if (actual(); as ejercicio) {
+    <article class="ficha">
+      <div class="ficha-titulo">
+        <h1 class="ficha-nombre">{{ ejercicio.exercise.name }}</h1>
+        @if (ejercicio.exercise.nameEn) {
+          <p class="ficha-ingles">{{ ejercicio.exercise.nameEn }}</p>
+        }
+      </div>
+
+      <div class="ficha-medios">
+        @if (videoActual(); as video) {
+          <div class="ficha-video">
+            <iframe
+              [src]="video"
+              title="Cómo se hace el ejercicio"
+              loading="lazy"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+        } @else if (ejercicio.exercise.imageUrl) {
+          <img class="ficha-foto" [src]="ejercicio.exercise.imageUrl" alt="" loading="lazy" decoding="async" />
+        }
+
+        <!-- La miniatura de músculos abre la tarjeta de toda la sesión, no la
+             de este ejercicio: lo que se quiere saber a media serie es qué se
+             está trabajando hoy. -->
+        <button type="button" class="ficha-musculos" (click)="musculosAbiertos.set(true)">
+          <app-mapa-muscular [musculos]="musculosDeLaSesion()" [secundarios]="musculosSecundarios()" />
+          <span class="ficha-musculos-pie">Qué trabaja</span>
+        </button>
+      </div>
+
+      <dl class="ficha-datos">
+        @if (ejercicio.exercise.target) {
+          <div class="dato">
+            <dt>Músculo</dt>
+            <dd>{{ musculoLabel(ejercicio.exercise.target) }}</dd>
+          </div>
+        }
+        @if (ejercicio.exercise.equipment) {
+          <div class="dato">
+            <dt>Material</dt>
+            <dd>{{ equipoLabel(ejercicio.exercise.equipment) }}</dd>
+          </div>
+        }
+        @if (plan(); as plan) {
+          <div class="dato">
+            <dt>Plan</dt>
+            <dd>{{ plan }}</dd>
+          </div>
+        }
+        @if (mejorTexto(); as mejor) {
+          <div class="dato">
+            <dt>Mejor</dt>
+            <dd>{{ mejor }}</dd>
+          </div>
+        }
+      </dl>
+
+      @if (ultimaVezTexto(); as ultima) {
+        <p class="ficha-ultima"><span>Última vez</span> {{ ultima }}</p>
+      }
+
+      @if (ejercicio.description) {
+        <p class="ficha-consejo">{{ ejercicio.description }}</p>
+      }
+
+      <!-- Las series -->
+      <!-- Cuántas columnas tiene cada serie depende del modo del ejercicio. -->
+      <div class="series" [style.--columnas]="columnas().length">
+        <div class="series-cabecera" aria-hidden="true">
+          <span class="col-num"></span>
+          @for (columna of columnas(); track columna.campo) {
+            <span class="col-etiqueta">{{ columna.etiqueta }}</span>
+          }
+          <span class="col-check"></span>
+        </div>
+
+        @for (serie of ejercicio.sets; track $index; let i = $index) {
+          <div class="serie-pista">
+            <span class="pista-accion pista-borrar" aria-hidden="true">Borrar</span>
+            <span class="pista-accion pista-copiar" aria-hidden="true">Copiar</span>
+
+            <div
+              class="serie"
+              appDeslizable
+              (haciaIzquierda)="borrarSerie(i)"
+              (haciaDerecha)="copiarSerie(i)"
+            >
+              <span class="col-num" [class.num-hecha]="serie.hecha">{{ i + 1 }}</span>
+
+              @for (columna of columnas(); track columna.campo) {
+                <div class="campo">
+                  <button
+                    type="button"
+                    class="campo-paso"
+                    [attr.aria-label]="'Bajar ' + columna.etiqueta + ' de la serie ' + (i + 1)"
+                    (click)="ajustar(i, columna, -1)"
+                  >−</button>
+                  <input
+                    class="campo-valor"
+                    type="text"
+                    inputmode="decimal"
+                    [attr.aria-label]="columna.etiqueta + ' de la serie ' + (i + 1)"
+                    [value]="formatearValor(valorDe(serie, columna.campo), columna.decimales)"
+                    (change)="escribir(i, columna, $any($event.target).value)"
+                  />
+                  <button
+                    type="button"
+                    class="campo-paso"
+                    [attr.aria-label]="'Subir ' + columna.etiqueta + ' de la serie ' + (i + 1)"
+                    (click)="ajustar(i, columna, 1)"
+                  >+</button>
+                </div>
+              }
+
+              <button
+                type="button"
+                class="col-check"
+                [class.check-hecha]="serie.hecha"
+                [attr.aria-pressed]="!!serie.hecha"
+                [attr.aria-label]="'Marcar la serie ' + (i + 1) + ' como hecha'"
+                (click)="marcar(i)"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 13l4.5 4.5L19 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        }
+
+        <button type="button" class="series-anadir" (click)="anadirSerie()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Añadir serie
+        </button>
+
+        <p class="series-pista">Desliza una serie a la izquierda para borrarla, o a la derecha para copiarla abajo.</p>
+      </div>
+
+      <nav class="ses-mover">
+        <button type="button" class="mover" [disabled]="indice() === 0" (click)="anterior()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+          Anterior
+        </button>
+        <button type="button" class="mover" [disabled]="indice() >= ejercicios().length - 1" (click)="siguiente()">
+          Siguiente
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+      </nav>
+    </article>
+  } @else {
+    <p class="ses-vacio">Entreno libre. Añade el primer ejercicio para empezar.</p>
+  }
+
+  <div class="ses-acciones">
+    <button type="button" class="ses-accion" (click)="buscadorAbierto.set(true)">Añadir ejercicio</button>
+    <button type="button" class="ses-accion" (click)="notaAbierta.set(true)">
+      {{ notas() ? 'Editar nota de la sesión' : 'Añadir nota de la sesión' }}
+    </button>
+  </div>
+
+  @if (falloAlGuardar()) {
+    <p class="ses-error" role="alert">No se ha podido guardar el entreno. Sigue aquí: vuelve a darle a Terminar.</p>
+  }
+</section>
+
+<!-- Barra de descanso, pegada al fondo mientras corre -->
+@if (descansoRestante() !== null) {
+  <div class="descanso" role="timer" aria-live="off">
+    <p class="descanso-reloj">
+      <span class="descanso-tiempo">{{ reloj(descansoRestante()!) }}</span>
+      <span class="descanso-rotulo">{{ descansoPausadoEn() ? 'En pausa' : 'Descanso' }}</span>
+    </p>
+
+    <button type="button" class="descanso-btn" (click)="ajustarDescanso(-15)">−15s</button>
+    <button type="button" class="descanso-btn" (click)="ajustarDescanso(15)">+15s</button>
+    <button type="button" class="descanso-btn" [attr.aria-label]="descansoPausadoEn() ? 'Reanudar' : 'Pausar'" (click)="alternarPausa()">
+      @if (descansoPausadoEn()) {
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+      } @else {
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+      }
+    </button>
+    <button type="button" class="descanso-saltar" (click)="saltarDescanso()">Saltar</button>
+  </div>
+}
+
+@if (buscadorAbierto()) {
+  <app-buscador-ejercicios
+    [yaElegidos]="yaElegidos()"
+    (elegido)="anadirEjercicio($event)"
+    (cerrado)="buscadorAbierto.set(false)"
+  />
+}
+
+@if (musculosAbiertos()) {
+  <div class="musculos-velo" (click)="musculosAbiertos.set(false)">
+    <div class="musculos-hoja" (click)="$event.stopPropagation()">
+      <header class="musculos-cabecera">
+        <h2>Qué trabaja esta sesión</h2>
+        <button type="button" class="musculos-listo" (click)="musculosAbiertos.set(false)">Listo</button>
+      </header>
+      <app-mapa-muscular [musculos]="musculosDeLaSesion()" [secundarios]="musculosSecundarios()" />
+    </div>
+  </div>
+}
+
+@if (notaAbierta()) {
+  <div class="musculos-velo" (click)="notaAbierta.set(false)">
+    <div class="musculos-hoja" (click)="$event.stopPropagation()">
+      <header class="musculos-cabecera">
+        <h2>Nota de la sesión</h2>
+        <button type="button" class="musculos-listo" (click)="guardarNota(areaNota.value)">Listo</button>
+      </header>
+      <textarea
+        #areaNota
+        class="nota-area"
+        rows="5"
+        placeholder="Cómo ha ido, qué duele, qué probar la próxima vez…"
+        [value]="notas() ?? ''"
+      ></textarea>
+    </div>
+  </div>
+}
+
+@if (confirmarFin()) {
+  <app-confirm-dialog
+    title="¿Terminar el entreno?"
+    [message]="seriesHechas() < seriesTotales()
+      ? 'Quedan series sin marcar. Se guardará todo lo que hayas apuntado.'
+      : 'Se guardará el entreno y volverás a inicio.'"
+    confirmText="Terminar y guardar"
+    cancelText="Seguir entrenando"
+    [danger]="false"
+    (confirmed)="terminar()"
+    (cancelled)="confirmarFin.set(false)"
+  />
+}
+
+@if (confirmarSalir()) {
+  <app-confirm-dialog
+    title="¿Salir sin terminar?"
+    message="El entreno se queda guardado a medias: al volver sigue donde lo dejaste."
+    confirmText="Salir"
+    cancelText="Seguir aquí"
+    [danger]="false"
+    (confirmed)="salir()"
+    (cancelled)="confirmarSalir.set(false)"
+  />
+}

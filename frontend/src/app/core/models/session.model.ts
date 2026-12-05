@@ -27,6 +27,8 @@ export interface WorkoutSession {
   source: string;
   notes: string | null;
   routineId: string | null;
+  startedAt?: string | null;
+  durationSec?: number | null;
   createdAt: string;
   exercises: SessionExercise[];
 }
@@ -51,5 +53,8 @@ export interface SessionInput {
   type: ExerciseType;
   notes?: string | null;
   routineId?: string | null;
+  /** Cuándo empezó y cuánto duró. Solo los manda el entreno guiado. */
+  startedAt?: string | null;
+  durationSec?: number | null;
   exercises: SessionExerciseInput[];
 }

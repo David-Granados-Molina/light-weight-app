@@ -1,0 +1,106 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { RoutineService } from '../../core/services/routine.service';
+import { Routine } from '../../core/models/routine.model';
+import { WorkoutDraftStore, AddedExercise } from '../../core/services/workout-draft.store';
+import { CATEGORY_LABEL } from '../../core/models/labels';
+
+/**
+ * La puerta de "registrar entreno hoy": o se carga una rutina guardada, o se
+ * empieza en blanco. Las dos acaban en la misma pantalla de entreno; lo único
+ * que cambia es con qué se entra.
+ *
+ * Si hay un entreno a medias no se pregunta nada: se sigue donde se dejó. Que
+ * la app te ofrezca empezar de cero teniendo series a medio apuntar es la
+ * manera más rápida de perderlas.
+ */
+@Component({
+  selector: 'app-inicio-entreno',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './inicio-entreno.html',
+  styleUrl: './inicio-entreno.css',
+})
+export class InicioEntreno {
+  private readonly routineService = inject(RoutineService);
+  private readonly router = inject(Router);
+  private readonly draft = inject(WorkoutDraftStore);
+
+  readonly categoryLabel = CATEGORY_LABEL;
+
+  readonly rutinas = signal<Routine[]>([]);
+  readonly cargando = signal(true);
+  readonly eligiendoRutina = signal(false);
+  readonly elegida = signal<Routine | null>(null);
+
+  readonly hayEnMarcha = this.draft.hasInProgress;
+
+  readonly seriesDe = (rutina: Routine) =>
+    rutina.exercises.reduce((total, e) => total + e.targetSets, 0);
+
+  readonly resumenElegida = computed(() => {
+    const rutina = this.elegida();
+    if (!rutina) return '';
+
+    const ejercicios = rutina.exercises.length;
+    return `${ejercicios} ${ejercicios === 1 ? 'ejercicio' : 'ejercicios'} · ${this.seriesDe(rutina)} series`;
+  });
+
+  constructor() {
+    if (this.hayEnMarcha()) {
+      this.router.navigate(['/entrenar/sesion'], { replaceUrl: true });
+      return;
+    }
+
+    this.routineService.getAll().subscribe({
+      next: (lista) => {
+        this.rutinas.set(lista);
+        this.cargando.set(false);
+      },
+      error: () => this.cargando.set(false),
+    });
+  }
+
+  verRutinas(): void {
+    this.eligiendoRutina.set(true);
+  }
+
+  volver(): void {
+    if (this.elegida()) return this.elegida.set(null);
+    this.eligiendoRutina.set(false);
+  }
+
+  elegir(rutina: Routine): void {
+    this.elegida.set(rutina);
+  }
+
+  comenzarRutina(): void {
+    const rutina = this.elegida();
+    if (!rutina) return;
+
+    const ejercicios: AddedExercise[] = rutina.exercises.map((re) => ({
+      exercise: re.exercise,
+      sets: Array.from({ length: re.targetSets }, () => ({})),
+      targetSets: re.targetSets,
+      targetRepsMin: re.targetRepsMin,
+      targetRepsMax: re.targetRepsMax,
+      targetRIR: re.targetRIR ?? undefined,
+      description: re.description,
+      videoUrl: re.videoUrl,
+      restSeconds: re.restSeconds,
+    }));
+
+    this.arrancar(ejercicios, rutina.id);
+  }
+
+  entrenoLibre(): void {
+    this.arrancar([], null);
+  }
+
+  private arrancar(ejercicios: AddedExercise[], routineId: string | null): void {
+    this.draft.reset();
+    this.draft.added.set(ejercicios);
+    this.draft.selectedRoutineId.set(routineId);
+    this.draft.comenzar();
+    this.router.navigate(['/entrenar/sesion']);
+  }
+}

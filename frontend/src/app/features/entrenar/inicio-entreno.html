@@ -1,0 +1,81 @@
+<section class="inicio">
+  <header class="inicio-cabecera">
+    @if (eligiendoRutina()) {
+      <button type="button" class="inicio-volver" (click)="volver()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+        Volver
+      </button>
+    }
+    <h1 class="inicio-titulo">
+      {{ elegida() ? elegida()!.name : eligiendoRutina() ? 'Elige una rutina' : 'Registrar entreno' }}
+    </h1>
+  </header>
+
+  @if (elegida(); as rutina) {
+    <!-- Paso 3: la rutina elegida, antes de empezar. Se enseña lo que va a
+         pasar para que nadie arranque la rutina equivocada. -->
+    <div class="resumen">
+      <p class="resumen-meta">{{ categoryLabel[rutina.category] }} · {{ resumenElegida() }}</p>
+
+      <ol class="resumen-lista">
+        @for (ejercicio of rutina.exercises; track ejercicio.id) {
+          <li class="resumen-ejercicio">
+            <span class="resumen-nombre">{{ ejercicio.exercise.name }}</span>
+            <span class="resumen-plan">{{ ejercicio.targetSets }} × {{ ejercicio.targetRepsMin }}–{{ ejercicio.targetRepsMax }}</span>
+          </li>
+        }
+      </ol>
+
+      @if (rutina.warmupDescription) {
+        <p class="resumen-calentamiento">Trae calentamiento: lo verás al empezar.</p>
+      }
+
+      <button type="button" class="lw-btn-primary inicio-arrancar" (click)="comenzarRutina()">Comenzar rutina</button>
+    </div>
+  } @else if (eligiendoRutina()) {
+    @if (cargando()) {
+      <p class="inicio-aviso">Cargando tus rutinas…</p>
+    } @else if (!rutinas().length) {
+      <p class="inicio-aviso">Todavía no tienes ninguna rutina guardada. Puedes empezar un entreno libre y montarla después.</p>
+    } @else {
+      <ul class="rutinas">
+        @for (rutina of rutinas(); track rutina.id) {
+          <li>
+            <button type="button" class="rutina" (click)="elegir(rutina)">
+              <span class="rutina-nombre">{{ rutina.name }}</span>
+              <span class="rutina-meta">{{ categoryLabel[rutina.category] }} · {{ rutina.exercises.length }} ejercicios · {{ seriesDe(rutina) }} series</span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <div class="caminos">
+      <button type="button" class="camino" (click)="verRutinas()">
+        <span class="camino-icono" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5.5h16M4 12h16M4 18.5h10" />
+          </svg>
+        </span>
+        <span class="camino-texto">
+          <strong>Cargar una rutina</strong>
+          <small>Trae sus ejercicios y su plan de series</small>
+        </span>
+      </button>
+
+      <button type="button" class="camino" (click)="entrenoLibre()">
+        <span class="camino-icono" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </span>
+        <span class="camino-texto">
+          <strong>Entreno libre</strong>
+          <small>Empiezas en blanco y vas añadiendo</small>
+        </span>
+      </button>
+    </div>
+  }
+</section>

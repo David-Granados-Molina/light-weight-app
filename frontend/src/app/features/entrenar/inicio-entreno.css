@@ -1,0 +1,226 @@
+.inicio {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--s-5) var(--gutter) calc(var(--tabbar-h) + var(--s-8) + var(--safe-b));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.inicio-cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.inicio-titulo {
+  margin: 0;
+  font-size: var(--t-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.inicio-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  align-self: flex-start;
+  padding: var(--s-1) var(--s-2) var(--s-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.inicio-volver:hover {
+  color: var(--text);
+}
+
+.inicio-aviso {
+  margin: var(--s-6) 0;
+  color: var(--text-secondary);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* --- Los dos caminos ----------------------------------------------------- */
+
+.caminos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.camino {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  width: 100%;
+  padding: var(--s-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out);
+}
+
+.camino:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-line);
+}
+
+.camino-icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.camino-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.camino-texto strong {
+  font-size: var(--t-lead);
+  font-weight: 650;
+}
+
+.camino-texto small {
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+}
+
+/* --- Lista de rutinas ---------------------------------------------------- */
+
+.rutinas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rutina {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+.rutina:hover {
+  background: var(--surface-hover);
+  border-color: var(--accent-line);
+}
+
+.rutina-nombre {
+  font-size: var(--t-lead);
+  font-weight: 600;
+}
+
+.rutina-meta {
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+}
+
+/* --- Resumen antes de empezar -------------------------------------------- */
+
+.resumen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.resumen-meta {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+}
+
+.resumen-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  list-style: none;
+  counter-reset: ejercicio;
+}
+
+.resumen-ejercicio {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  counter-increment: ejercicio;
+}
+
+.resumen-ejercicio + .resumen-ejercicio {
+  border-top: 1px solid var(--line);
+}
+
+.resumen-ejercicio::before {
+  content: counter(ejercicio);
+  flex: none;
+  width: 1.5em;
+  color: var(--text-muted);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.resumen-nombre {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--t-body);
+}
+
+.resumen-plan {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.resumen-calentamiento {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+}
+
+.inicio-arrancar {
+  width: 100%;
+  padding: var(--s-4);
+  font-size: var(--t-lead);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camino,
+  .rutina {
+    transition: none;
+  }
+}

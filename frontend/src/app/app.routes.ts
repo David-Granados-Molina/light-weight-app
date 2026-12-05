@@ -13,6 +13,19 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
   },
+  // "Registrar entreno hoy": elegir rutina o entreno libre, y luego la pantalla
+  // guiada. `registrar` se queda para editar un entreno ya guardado, que es
+  // otra cosa: allí se corrige una hoja entera, aquí se entrena.
+  {
+    path: 'entrenar',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/entrenar/inicio-entreno').then((m) => m.InicioEntreno),
+  },
+  {
+    path: 'entrenar/sesion',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/entrenar/sesion-guiada').then((m) => m.SesionGuiada),
+  },
   {
     path: 'registrar',
     canActivate: [authGuard],

@@ -14,6 +14,9 @@ import { TabBar } from './shared/components/tab-bar/tab-bar';
 
 const AUTH_ROUTE_PREFIXES = ['/login'];
 
+/** Donde el entreno YA ocupa la pantalla: repetirlo abajo estorba y tapa. */
+const PANTALLAS_DE_ENTRENO = ['/entrenar', '/registrar'];
+
 const NOVEDADES_KEY = 'lw_novedades_vistas';
 
 @Component({
@@ -43,12 +46,15 @@ export class App {
 
   /**
    * La consola de sesión se muestra cuando hay un entreno a medias y no estamos
-   * ya dentro de Registrar, donde el entreno es la pantalla entera. Vive aquí
-   * porque el shell es lo único que conoce a la vez la ruta y el hueco que hay
-   * que reservar al pie del contenido en móvil.
+   * ya dentro del entreno, donde ocupa la pantalla entera. Vive aquí porque el
+   * shell es lo único que conoce a la vez la ruta y el hueco que hay que
+   * reservar al pie del contenido en móvil.
    */
   readonly showConsole = computed(
-    () => this.draft.hasInProgress() && !this.isAuthRoute() && !this.url().startsWith('/registrar'),
+    () =>
+      this.draft.hasInProgress() &&
+      !this.isAuthRoute() &&
+      !PANTALLAS_DE_ENTRENO.some((prefijo) => this.url().startsWith(prefijo)),
   );
 
   private readonly pendientes = signal<Novedad[]>(novedadesPendientes(this.leerVersionVista()));
