@@ -981,3 +981,13 @@
   gap: var(--s-2);
   margin-top: var(--s-4);
 }
+
+/* Entra al buscador a pantalla completa. Ocupa el ancho porque es la acción
+   que más se repite en toda la hoja. */
+.reg-anadir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  width: 100%;
+}

@@ -20,7 +20,7 @@ import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { ExerciseLoader } from '../../shared/components/exercise-loader/exercise-loader';
 import { RoutineSelect } from '../../shared/components/routine-select/routine-select';
-import { ExercisePicker } from '../../shared/components/exercise-picker/exercise-picker';
+import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { DatePickerPopover } from '../../shared/components/date-picker-popover/date-picker-popover';
 
 interface LastSessionData {
@@ -67,7 +67,7 @@ function pickRandom(list: string[]): string {
     ConfirmDialog,
     ExerciseLoader,
     RoutineSelect,
-    ExercisePicker,
+    BuscadorEjercicios,
     DatePickerPopover,
     CdkDropList,
     CdkDrag,
@@ -98,7 +98,8 @@ export class RegisterWorkout {
   readonly effectiveInputType = effectiveInputType;
   readonly todayIso = isoDate(new Date());
 
-  readonly catalog = signal<Exercise[]>([]);
+  /** El buscador a pantalla completa, que pide al servidor según se escribe. */
+  readonly buscadorAbierto = signal(false);
   readonly routines = signal<Routine[]>([]);
 
   /* --- Calentamiento -------------------------------------------------------
@@ -275,7 +276,6 @@ export class RegisterWorkout {
       })
       .subscribe({
         next: (exercise) => {
-          this.catalog.update((list) => [...list, exercise].sort((a, b) => a.name.localeCompare(b.name, 'es')));
           this.addExercise(exercise);
           this.savingExercise.set(false);
           this.creatingExercise.set(false);
@@ -303,10 +303,7 @@ export class RegisterWorkout {
   readonly lastData = signal<Record<string, LastSessionData | null>>({});
 
   readonly addedIds = computed(() => this.added().map((a) => a.exercise.id));
-
-  readonly searchPlaceholder = computed(() =>
-    this.added().length > 0 ? 'Añadir ejercicio adicional…' : 'Buscar ejercicio…',
-  );
+  readonly addedExercises = computed(() => this.added().map((a) => a.exercise));
 
   readonly totalSeries = computed(() => this.added().reduce((total, a) => total + a.sets.length, 0));
 
@@ -348,7 +345,6 @@ export class RegisterWorkout {
   readonly shareText = computed(() => workoutShareText(this.selectedDate() ?? this.todayIso, this.added()));
 
   constructor() {
-    this.exerciseService.getAll().subscribe((list) => this.catalog.set(list));
     this.routineService.getAll().subscribe({
       next: (list) => {
         this.routines.set(list);
@@ -384,6 +380,20 @@ export class RegisterWorkout {
   closeReminder(): void {
     this.showReminder.set(false);
     this.reminderDismissed.set(true);
+  }
+
+  abrirBuscador(): void {
+    this.buscadorAbierto.set(true);
+  }
+
+  /**
+   * El buscador se queda abierto al elegir: en un entreno se añaden varios
+   * ejercicios seguidos y cerrarlo obligaría a volver a abrirlo y a repetir la
+   * búsqueda. Se cierra con la flecha.
+   */
+  elegirDelBuscador(exercise: Exercise): void {
+    if (this.added().some((a) => a.exercise.id === exercise.id)) return;
+    this.addExercise(exercise);
   }
 
   addExercise(exercise: Exercise): void {

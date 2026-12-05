@@ -20,7 +20,44 @@ export interface Exercise {
   imageUrl?: string | null;
   imageAuthor?: string | null;
   imageLicense?: string | null;
+  /** Nombre original en inglés de los importados: el buscador mira los dos. */
+  nameEn?: string | null;
+  /* Clasificación del catálogo importado, en inglés y en crudo. Se traduce al
+     pintarla con las tablas de catalogo-labels.ts. */
+  bodyPart?: string | null;
+  equipment?: string | null;
+  target?: string | null;
+  /** Cómo se hace, en español y en pasos. */
+  instructions?: string | null;
+  /** Si este usuario lo tiene marcado. */
+  favorito?: boolean;
   createdAt: string;
+}
+
+/** Una página del catálogo. El servidor la devuelve cuando se le pide `limit`. */
+export interface PaginaEjercicios {
+  items: Exercise[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+/** Los valores que de verdad hay en el catálogo, para los chips del buscador. */
+export interface FiltrosCatalogo {
+  bodyParts: { valor: string; total: number }[];
+  equipment: { valor: string; total: number }[];
+}
+
+/** Lo que se le puede pedir al catálogo. Todo opcional. */
+export interface BusquedaEjercicios {
+  q?: string;
+  category?: Category;
+  type?: ExerciseType;
+  bodyPart?: string;
+  equipment?: string;
+  soloFavoritos?: boolean;
+  limit?: number;
+  offset?: number;
 }
 
 export interface ExerciseInput {

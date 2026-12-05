@@ -1,0 +1,41 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin-inline: auto;
+}
+
+.mapa {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.forma {
+  stroke: var(--surface);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  transition: fill var(--dur) var(--ease-out);
+}
+
+.neutro {
+  fill: var(--surface-hover);
+}
+
+.principal {
+  fill: var(--color-accent);
+}
+
+.secundario {
+  fill: var(--color-accent);
+  fill-opacity: 0.45;
+}
+
+.pies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: var(--s-1);
+  text-align: center;
+  font-size: var(--t-xs);
+  color: var(--text-muted);
+}

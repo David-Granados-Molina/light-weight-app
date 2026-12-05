@@ -1,0 +1,167 @@
+<dialog #dialog class="buscador" (cancel)="onCancelEvent($event)">
+  <header class="bus-cabecera">
+    <button type="button" class="bus-cerrar" aria-label="Cerrar" (click)="cerrar()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
+    </button>
+    <h2 class="bus-titulo">Añadir ejercicio</h2>
+    <button
+      type="button"
+      class="bus-vista"
+      [attr.aria-pressed]="rejilla()"
+      [attr.aria-label]="rejilla() ? 'Ver en lista' : 'Ver en rejilla'"
+      (click)="rejilla.set(!rejilla())"
+    >
+      @if (rejilla()) {
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      } @else {
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+        </svg>
+      }
+    </button>
+  </header>
+
+  <div class="bus-busqueda">
+    <svg class="bus-lupa" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+    <input
+      class="bus-input"
+      type="search"
+      autocomplete="off"
+      [attr.placeholder]="textoBuscador()"
+      aria-label="Buscar ejercicio por nombre en español o en inglés"
+      [value]="texto()"
+      (input)="buscar($any($event.target).value)"
+    />
+    @if (hayFiltro()) {
+      <button type="button" class="bus-limpiar" (click)="limpiar()">Limpiar</button>
+    }
+  </div>
+
+  <!-- Tres filas, cada una un eje distinto: de dónde salen, de qué disciplina
+       son y con qué se hacen. Mezclarlas en una sola obliga a adivinar qué
+       quita qué. -->
+  <div class="bus-chips">
+    <div class="bus-fila" role="group" aria-label="De dónde">
+      <button type="button" class="chip" [class.chip-on]="fuente() === 'favoritos'" (click)="elegirFuente('favoritos')">
+        ★ Favoritos
+      </button>
+      <button type="button" class="chip" [class.chip-on]="fuente() === 'elegidos'" (click)="elegirFuente('elegidos')">
+        Elegidos ({{ yaElegidos().length }})
+      </button>
+      <button type="button" class="chip" [class.chip-on]="fuente() === 'todo' && !parte()" (click)="elegirFuente('todo'); elegirParte(null)">
+        Todo
+      </button>
+      @for (opcion of filtros().bodyParts; track opcion.valor) {
+        <button type="button" class="chip" [class.chip-on]="parte() === opcion.valor" (click)="elegirFuente('todo'); elegirParte(opcion.valor)">
+          {{ parteLabel(opcion.valor) }}
+        </button>
+      }
+    </div>
+
+    <div class="bus-fila" role="group" aria-label="Disciplina">
+      <button type="button" class="chip" [class.chip-on]="!categoria()" (click)="elegirCategoria(null)">Cualquier tipo</button>
+      <button type="button" class="chip" [class.chip-on]="categoria() === 'gym'" (click)="elegirCategoria('gym')">{{ categoriaLabel.gym }}</button>
+      <button type="button" class="chip" [class.chip-on]="categoria() === 'calistenia'" (click)="elegirCategoria('calistenia')">{{ categoriaLabel.calistenia }}</button>
+    </div>
+
+    <div class="bus-fila" role="group" aria-label="Material">
+      <button type="button" class="chip" [class.chip-on]="!equipo()" (click)="elegirEquipo(null)">Cualquier equipo</button>
+      @for (opcion of filtros().equipment; track opcion.valor) {
+        <button type="button" class="chip" [class.chip-on]="equipo() === opcion.valor" (click)="elegirEquipo(opcion.valor)">
+          {{ equipoLabel(opcion.valor) }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="bus-lista" [class.bus-rejilla]="rejilla()">
+    <!-- La salida para lo que no está, donde se descubre que falta. -->
+    <button type="button" class="bus-crear" (click)="crearPedido.emit()">
+      <span class="bus-crear-icono" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </span>
+      <span class="bus-crear-texto">
+        <strong>Crea tu propio ejercicio</strong>
+        <small>Nombre y parte del cuerpo, y una foto o un vídeo si quieres</small>
+      </span>
+    </button>
+
+    @if (cargando()) {
+      <p class="bus-aviso">Buscando…</p>
+    } @else if (fallo()) {
+      <p class="bus-aviso">No se ha podido buscar. Vuelve a intentarlo.</p>
+    } @else if (!listaVisible().length) {
+      <p class="bus-aviso">
+        @if (fuente() === 'favoritos') {
+          Todavía no has marcado ningún favorito. Toca la estrella de un ejercicio para tenerlo siempre a mano.
+        } @else if (fuente() === 'elegidos') {
+          Aún no has añadido ningún ejercicio a este entreno.
+        } @else {
+          Ningún ejercicio coincide. Prueba con menos filtros o créalo tú.
+        }
+      </p>
+    }
+
+    @for (ejercicio of listaVisible(); track ejercicio.id) {
+      <article class="tarjeta" [class.tarjeta-puesta]="idsElegidos().has(ejercicio.id)">
+        <div class="tarjeta-foto">
+          @if (ejercicio.imageUrl) {
+            <img [src]="ejercicio.imageUrl" alt="" loading="lazy" decoding="async" />
+          } @else {
+            <span class="tarjeta-sinfoto" aria-hidden="true">{{ ejercicio.name.charAt(0) }}</span>
+          }
+        </div>
+
+        <div class="tarjeta-texto">
+          <h3 class="tarjeta-nombre">{{ ejercicio.name }}</h3>
+          @if (ejercicio.nameEn) {
+            <p class="tarjeta-ingles">{{ ejercicio.nameEn }}</p>
+          }
+          <p class="tarjeta-sub">{{ subtitulo(ejercicio) }}</p>
+        </div>
+
+        <button
+          type="button"
+          class="tarjeta-estrella"
+          [class.estrella-on]="esFavorito(ejercicio)"
+          [attr.aria-pressed]="esFavorito(ejercicio)"
+          [attr.aria-label]="esFavorito(ejercicio) ? 'Quitar de favoritos' : 'Añadir a favoritos'"
+          (click)="alternarFavorito(ejercicio, $event)"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" [attr.fill]="esFavorito(ejercicio) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="tarjeta-mas"
+          [attr.aria-label]="'Añadir ' + ejercicio.name + ' al entreno'"
+          (click)="elegido.emit(ejercicio)"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      </article>
+    }
+
+    @if (quedanMas()) {
+      <button type="button" class="bus-mas" [disabled]="trayendoMas()" (click)="traerMas()">
+        {{ trayendoMas() ? 'Cargando…' : 'Ver más (' + (total() - items().length) + ' restantes)' }}
+      </button>
+    }
+  </div>
+</dialog>

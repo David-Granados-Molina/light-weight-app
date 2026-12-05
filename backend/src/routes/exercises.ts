@@ -35,15 +35,17 @@ const vacioANull = <T>(valor: T | '' | undefined): T | null | undefined =>
  */
 const TOPE = 500;
 
-// GET /api/exercises?q=&category=&bodyPart=&equipment=&type=&limit=&offset=
+// GET /api/exercises?q=&category=&bodyPart=&equipment=&type=&soloFavoritos=&limit=&offset=
 exercisesRouter.get('/', asyncHandler(async (req, res) => {
   const { category, q, bodyPart, equipment, type } = req.query;
+  const userId = req.userId!;
   const limit = Math.min(Number(req.query.limit) || 0, TOPE);
   const offset = Number(req.query.offset) || 0;
 
   const texto = String(q ?? '').trim();
   const where = {
-    ...visiblePara(req.userId!),
+    ...visiblePara(userId),
+    ...(req.query.soloFavoritos === 'true' ? { favorites: { some: { userId } } } : {}),
     ...(category ? { category: category as 'gym' | 'calistenia' } : {}),
     ...(type ? { type: type as 'empuje' | 'tiron' | 'pierna' | 'core' | 'cardio' } : {}),
     ...(bodyPart ? { bodyPart: String(bodyPart) } : {}),
@@ -64,12 +66,47 @@ exercisesRouter.get('/', asyncHandler(async (req, res) => {
     where,
     orderBy: { name: 'asc' },
     ...(limit ? { take: limit, skip: offset } : {}),
+    // Solo las filas de este usuario: sin el filtro vendrían los favoritos de todos.
+    include: { favorites: { where: { userId }, select: { userId: true } } },
   });
 
-  if (!limit) return res.json(exercises);
+  const conFavorito = exercises.map(({ favorites, ...ejercicio }) => ({
+    ...ejercicio,
+    favorito: favorites.length > 0,
+  }));
+
+  if (!limit) return res.json(conFavorito);
 
   const total = await prisma.exercise.count({ where });
-  res.json({ items: exercises, total, offset, limit });
+  res.json({ items: conFavorito, total, offset, limit });
+}));
+
+// Antes de /:id, que si no se tragaría "favoritos" como un identificador.
+exercisesRouter.get('/favoritos', asyncHandler(async (req, res) => {
+  const favoritos = await prisma.exerciseFavorite.findMany({
+    where: { userId: req.userId! },
+    select: { exerciseId: true },
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json(favoritos.map((f) => f.exerciseId));
+}));
+
+// Marcar y desmarcar son idempotentes: el cliente reintenta sin miedo a un 409.
+exercisesRouter.put('/:id/favorito', asyncHandler(async (req, res) => {
+  const exercise = await ejercicioVisible(req.userId!, req.params.id);
+  if (!exercise) return res.status(404).json({ error: 'Ejercicio no encontrado' });
+
+  const clave = { userId: req.userId!, exerciseId: exercise.id };
+  await prisma.exerciseFavorite.upsert({ where: { userId_exerciseId: clave }, create: clave, update: {} });
+  res.json({ exerciseId: exercise.id, favorito: true });
+}));
+
+exercisesRouter.delete('/:id/favorito', asyncHandler(async (req, res) => {
+  const exercise = await ejercicioVisible(req.userId!, req.params.id);
+  if (!exercise) return res.status(404).json({ error: 'Ejercicio no encontrado' });
+
+  await prisma.exerciseFavorite.deleteMany({ where: { userId: req.userId!, exerciseId: exercise.id } });
+  res.json({ exerciseId: exercise.id, favorito: false });
 }));
 
 // GET /api/exercises/filtros -> los valores que de verdad hay, para los chips

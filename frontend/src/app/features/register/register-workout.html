@@ -55,16 +55,22 @@
       </div>
 
       <div class="sheet-field">
-        <span class="lw-label">Añadir ejercicio</span>
-        <app-exercise-picker
-          [catalog]="catalog()"
-          [excludeIds]="addedIds()"
-          [placeholder]="searchPlaceholder()"
-          allowCreate
-          (picked)="addExercise($event)"
-          (createRequested)="startCreateExercise()"
-        />
+        <button type="button" class="lw-btn-primary reg-anadir" (click)="abrirBuscador()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Añadir ejercicio
+        </button>
       </div>
+
+      @if (buscadorAbierto()) {
+        <app-buscador-ejercicios
+          [yaElegidos]="addedExercises()"
+          (elegido)="elegirDelBuscador($event)"
+          (crearPedido)="buscadorAbierto.set(false); startCreateExercise()"
+          (cerrado)="buscadorAbierto.set(false)"
+        />
+      }
 
       @if (loadingRoutines()) {
         <div class="sheet-field">

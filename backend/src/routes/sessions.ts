@@ -27,6 +27,8 @@ const sessionSchema = z.object({
   type: z.enum(['empuje', 'tiron', 'pierna', 'core', 'cardio']),
   notes: z.string().optional().nullable(),
   routineId: z.string().optional().nullable(),
+  startedAt: z.coerce.date().optional().nullable(),
+  durationSec: z.number().int().min(0).max(86400).optional().nullable(),
   exercises: z.array(sessionExerciseSchema).min(1),
 });
 

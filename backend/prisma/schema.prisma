@@ -29,18 +29,19 @@ enum InputType {
 }
 
 model User {
-  id         String           @id @default(uuid())
-  name       String
-  email      String           @unique
-  avatarUrl  String?
-  themeColor String?
-  createdAt  DateTime         @default(now())
-  routines   Routine[]
-  sessions   WorkoutSession[]
-  loginCodes LoginCode[]
-  diet       Diet?
-  exerciseProfiles ExerciseProfile[]
-  exercisesCreated Exercise[]        @relation("ExercisesCreated")
+  id                String             @id @default(uuid())
+  name              String
+  email             String             @unique
+  avatarUrl         String?
+  themeColor        String?
+  createdAt         DateTime           @default(now())
+  routines          Routine[]
+  sessions          WorkoutSession[]
+  loginCodes        LoginCode[]
+  diet              Diet?
+  exerciseProfiles  ExerciseProfile[]
+  exercisesCreated  Exercise[]         @relation("ExercisesCreated")
+  exerciseFavorites ExerciseFavorite[]
 }
 
 /// Código de un solo uso que se envía por email para entrar. Sustituye a la
@@ -200,25 +201,25 @@ model ShoppingItem {
 /// progreso; esto es la capa de cada uno, y dos personas pueden tener vídeos,
 /// imágenes o consejos distintos del mismo ejercicio.
 model ExerciseProfile {
-  id         String     @id @default(uuid())
-  userId     String
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  exerciseId String
-  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  id           String      @id @default(uuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId   String
+  exercise     Exercise    @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
   /// Imagen subida por el usuario, como data URL ya reducida en el navegador.
-  imageData  String?
+  imageData    String?
   /// Imagen externa (catálogo libre): se guarda el enlace, no una copia.
-  imageUrl   String?
+  imageUrl     String?
   /// Autoría de esa imagen: las de wger son CC-BY-SA y obligan a citarla.
   imageAuthor  String?
   imageLicense String?
-  videoUrl   String?
-  description String?
-  tips       String?
-  equipment  String?
-  difficulty Difficulty?
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @default(now()) @updatedAt
+  videoUrl     String?
+  description  String?
+  tips         String?
+  equipment    String?
+  difficulty   Difficulty?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @default(now()) @updatedAt
 
   @@unique([userId, exerciseId])
 }
@@ -230,21 +231,21 @@ enum Difficulty {
 }
 
 model Exercise {
-  id               String            @id @default(uuid())
+  id               String             @id @default(uuid())
   name             String
   /// Quién lo dio de alta. Vacío en los del catálogo base, que ven todos y
   /// administra quien tenga ADMIN_EMAIL. Los que crea un usuario solo los ve y
   /// los administra él.
   createdById      String?
-  createdBy        User?             @relation("ExercisesCreated", fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy        User?              @relation("ExercisesCreated", fields: [createdById], references: [id], onDelete: SetNull)
   category         Category
   type             ExerciseType
   inputType        InputType
   /// Etiqueta corta heredada ("Pecho/Tríceps"). Se conserva porque el catálogo y
   /// las capturas antiguas la usan; los músculos reales viven en los dos arrays.
   muscleGroup      String?
-  primaryMuscles   String[]          @default([])
-  secondaryMuscles String[]          @default([])
+  primaryMuscles   String[]           @default([])
+  secondaryMuscles String[]           @default([])
   /// Imagen por defecto, del catálogo libre de wger: se guarda el enlace y a
   /// quién hay que citar, nunca una copia. La ficha personal la pisa.
   imageUrl         String?
@@ -266,15 +267,29 @@ model Exercise {
   /// Su identificador en el catálogo de origen. Es lo que permite reimportar
   /// sin duplicar ni pisar: el nombre no sirve, porque en el origen hay varios
   /// ejercicios que se llaman igual.
-  sourceId         String?           @unique
-  createdAt        DateTime          @default(now())
+  sourceId         String?            @unique
+  createdAt        DateTime           @default(now())
   routineExercises RoutineExercise[]
   sessionExercises SessionExercise[]
   profiles         ExerciseProfile[]
+  favorites        ExerciseFavorite[]
 
   @@unique([createdById, name])
   @@index([bodyPart])
   @@index([equipment])
+}
+
+/// Ejercicios que un usuario marca para tenerlos a mano. Es por usuario porque
+/// el catálogo base es de todos: un booleano en Exercise lo compartiría.
+model ExerciseFavorite {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([userId, exerciseId])
+  @@index([exerciseId])
 }
 
 model Routine {
@@ -317,18 +332,22 @@ model RoutineExercise {
 }
 
 model WorkoutSession {
-  id        String            @id @default(uuid())
-  userId    String
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  routineId String?
-  routine   Routine?          @relation(fields: [routineId], references: [id], onDelete: SetNull)
-  date      DateTime          @default(now())
-  category  Category
-  type      ExerciseType
-  source    String            @default("manual") // manual | whatsapp
-  notes     String?
-  createdAt DateTime          @default(now())
-  exercises SessionExercise[]
+  id          String            @id @default(uuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  routineId   String?
+  routine     Routine?          @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  date        DateTime          @default(now())
+  category    Category
+  type        ExerciseType
+  source      String            @default("manual") // manual | whatsapp
+  notes       String?
+  /// Cuándo se empezó a entrenar y cuánto duró. Los entrenos anteriores a
+  /// medirlo no los tienen.
+  startedAt   DateTime?
+  durationSec Int?
+  createdAt   DateTime          @default(now())
+  exercises   SessionExercise[]
 }
 
 model SessionExercise {
