@@ -782,9 +782,23 @@
     "
     confirmText="Terminar y guardar"
     cancelText="Seguir entrenando"
+    [altText]="ejercicios().length ? 'Descartar entreno' : ''"
+    altDanger
     [danger]="false"
     (confirmed)="terminar()"
+    (alternate)="pedirDescartar()"
     (cancelled)="confirmarFin.set(false)"
+  />
+}
+
+@if (confirmarDescartar()) {
+  <app-confirm-dialog
+    title="¿Descartar el entreno?"
+    message="Se pierde todo lo que llevas apuntado y no se puede recuperar."
+    confirmText="Descartar"
+    cancelText="Seguir entrenando"
+    (confirmed)="descartar()"
+    (cancelled)="confirmarDescartar.set(false)"
   />
 }
 

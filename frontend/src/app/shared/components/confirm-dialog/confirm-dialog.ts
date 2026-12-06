@@ -38,6 +38,13 @@ export class ConfirmDialog {
   readonly altText = input('');
 
   /**
+   * El tercer botón también destruye. Suelto por su cuenta y no atado a
+   * `danger` porque no son lo mismo: un diálogo puede confirmar algo inocuo y
+   * ofrecer de paso una salida que sí tira cosas.
+   */
+  readonly altDanger = input(false, { transform: booleanAttribute });
+
+  /**
    * Acción destructiva. Por defecto sí, porque el texto de confirmación por
    * defecto es "Eliminar": tiñe el botón de rojo y deja el foco inicial en
    * Cancelar, para que confirmar exija un gesto deliberado.

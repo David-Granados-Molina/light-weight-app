@@ -148,6 +148,7 @@ export class SesionGuiada {
    */
   readonly previaAbierta = signal(true);
   readonly confirmarFin = signal(false);
+  readonly confirmarDescartar = signal(false);
   readonly confirmarSalir = signal(false);
   readonly calendarioAbierto = signal(false);
 
@@ -877,6 +878,22 @@ export class SesionGuiada {
   }
 
   salir(): void {
+    this.router.navigate(['/inicio']);
+  }
+
+  /*
+   * Tirar el entreno pide su propia confirmación en vez de hacerlo desde la de
+   * terminar: lo que se va no se recupera, y los dos botones viven a un dedo de
+   * distancia en el mismo diálogo.
+   */
+  pedirDescartar(): void {
+    this.confirmarFin.set(false);
+    this.confirmarDescartar.set(true);
+  }
+
+  descartar(): void {
+    this.confirmarDescartar.set(false);
+    this.draft.reset();
     this.router.navigate(['/inicio']);
   }
 

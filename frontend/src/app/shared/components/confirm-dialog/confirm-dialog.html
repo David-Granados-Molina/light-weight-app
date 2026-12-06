@@ -14,7 +14,14 @@
         {{ cancelText() }}
       </button>
       @if (altText()) {
-        <button type="button" class="lw-btn-secondary" (click)="alternate.emit()">{{ altText() }}</button>
+        <button
+          type="button"
+          [class.lw-btn-danger]="altDanger()"
+          [class.lw-btn-secondary]="!altDanger()"
+          (click)="alternate.emit()"
+        >
+          {{ altText() }}
+        </button>
       }
       <button
         type="button"
