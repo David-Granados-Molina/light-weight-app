@@ -29,21 +29,72 @@
   </header>
 
   @if (ejercicios().length) {
-    <nav class="ses-chips" aria-label="Ejercicios del entreno">
-      @for (ejercicio of ejercicios(); track ejercicio.exercise.id; let i = $index) {
+    <div class="ses-paso">
+      <!-- La barra cuenta series, no kilos: un día de técnica o de peso
+           corporal no movería nunca una barra de kilos y sin embargo se avanza
+           igual, y lo que se quiere saber entre serie y serie es cuánto queda. -->
+      <!-- Decorativa a propósito: el contador de la barra de arriba ya dice
+           "3/14 series", y un progressbar aquí lo repetiría palabra por
+           palabra a quien escuche la pantalla en vez de verla. -->
+      <div class="ses-progreso" aria-hidden="true">
+        <span class="ses-progreso-hecho" [style.width.%]="progreso()"></span>
+      </div>
+
+      <div class="ses-paso-fila">
+        <nav class="ses-pasos" aria-label="Ejercicios del entreno">
+          @for (ejercicio of ejercicios(); track ejercicio.exercise.id; let i = $index) {
+            <!-- El aro se va llenando con las series de ese ejercicio: el
+                 nombre no cabía en la fila y el "2/4" de antes obligaba a leer
+                 una fracción para saber algo que se ve de un vistazo. -->
+            <button
+              type="button"
+              class="ses-punto"
+              [class.punto-aqui]="i === indice()"
+              [class.punto-hecho]="hechasDe(ejercicio) === ejercicio.sets.length"
+              [style.--hecho]="hechasDe(ejercicio) / ejercicio.sets.length"
+              [attr.aria-current]="i === indice() ? 'step' : null"
+              [attr.aria-label]="
+                ejercicio.exercise.name +
+                ', ' +
+                hechasDe(ejercicio) +
+                ' de ' +
+                ejercicio.sets.length +
+                (ejercicio.sets.length === 1 ? ' serie' : ' series')
+              "
+              (click)="irA(i)"
+            >
+              <span aria-hidden="true">{{ i + 1 }}</span>
+            </button>
+          }
+        </nav>
+
+        <!-- La silueta mira este ejercicio, no la sesión entera: a media serie
+             la duda es si esto va donde uno cree, y eso una silueta con los
+             seis músculos del día encendidos no lo contesta. -->
         <button
           type="button"
-          class="ses-chip"
-          [class.chip-aqui]="i === indice()"
-          [class.chip-hecho]="hechasDe(ejercicio) === ejercicio.sets.length"
-          [attr.aria-current]="i === indice() ? 'step' : null"
-          (click)="irA(i)"
+          class="ses-trabaja"
+          aria-label="Qué se trabaja en este ejercicio"
+          (click)="musculosAbiertos.set(true)"
         >
-          {{ ejercicio.exercise.name }}
-          <small>{{ hechasDe(ejercicio) }}/{{ ejercicio.sets.length }}</small>
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="4.5" r="2.5" />
+            <path d="M6 10.5h12M12 9v12M8 21l1-7M16 21l-1-7" />
+          </svg>
+          Qué trabaja
         </button>
-      }
-    </nav>
+      </div>
+    </div>
   }
 
   @if (actual(); as ejercicio) {
@@ -85,39 +136,58 @@
         </button>
       }
 
-      <div class="ficha-medios">
-        @if (videoActual(); as video) {
-          <div class="ficha-video">
-            <iframe
-              [src]="video"
-              title="Cómo se hace el ejercicio"
-              loading="lazy"
-              referrerpolicy="strict-origin-when-cross-origin"
-              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-              allowfullscreen
-            ></iframe>
-          </div>
-        } @else if (ejercicio.exercise.imageUrl) {
-          <img
-            class="ficha-foto"
-            [src]="ejercicio.exercise.imageUrl"
-            alt=""
-            loading="lazy"
-            decoding="async"
-          />
-        }
+      @if (videoActual() || ejercicio.exercise.imageUrl) {
+        <div class="ficha-medios">
+          @if (previaAbierta()) {
+            @if (videoActual(); as video) {
+              <div class="ficha-video">
+                <iframe
+                  [src]="video"
+                  title="Cómo se hace el ejercicio"
+                  loading="lazy"
+                  referrerpolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen
+                ></iframe>
+              </div>
+            } @else {
+              <img
+                class="ficha-foto"
+                [src]="ejercicio.exercise.imageUrl"
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
+            }
+          }
 
-        <!-- La miniatura de músculos abre la tarjeta de toda la sesión, no la
-             de este ejercicio: lo que se quiere saber a media serie es qué se
-             está trabajando hoy. -->
-        <button type="button" class="ficha-musculos" (click)="musculosAbiertos.set(true)">
-          <app-mapa-muscular
-            [musculos]="musculosDeLaSesion()"
-            [secundarios]="musculosSecundarios()"
-          />
-          <span class="ficha-musculos-pie">Qué trabaja</span>
-        </button>
-      </div>
+          <!-- Al quinto ejercicio el dibujo ya no se mira, y son 190 px entre
+               las series y el borde de la pantalla. Se pliega y se queda
+               plegado lo que dure el entreno. -->
+          <button
+            type="button"
+            class="ficha-plegar"
+            [class.plegar-sobre]="previaAbierta()"
+            [attr.aria-expanded]="previaAbierta()"
+            (click)="alternarPrevia()"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path [attr.d]="previaAbierta() ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'" />
+            </svg>
+            {{ previaAbierta() ? 'Minimizar' : 'Ver cómo se hace' }}
+          </button>
+        </div>
+      }
 
       <dl class="ficha-datos">
         @if (ejercicio.exercise.target) {
@@ -423,8 +493,11 @@
 }
 
 @if (musculosAbiertos()) {
-  <app-hoja-inferior titulo="Qué trabaja esta sesión" (cerrada)="cerrarMusculos()">
-    <app-mapa-muscular [musculos]="musculosDeLaSesion()" [secundarios]="musculosSecundarios()" />
+  <app-hoja-inferior titulo="Qué se trabaja en este ejercicio" (cerrada)="cerrarMusculos()">
+    <app-mapa-muscular
+      [musculos]="musculosDelEjercicio()"
+      [secundarios]="secundariosDelEjercicio()"
+    />
   </app-hoja-inferior>
 }
 

@@ -87,6 +87,17 @@ export class SesionGuiada {
   readonly confirmarQuitar = signal(false);
   readonly notaAbierta = signal(false);
   readonly musculosAbiertos = signal(false);
+  /**
+   * Si el dibujo del ejercicio se ve o está plegado.
+   *
+   * Abierto de entrada, porque la primera vez que se hace un ejercicio
+   * mirarlo es el motivo de que esté ahí. Se pliega a mano y así sigue
+   * mientras dure el entreno: al quinto ejercicio ya nadie mira el dibujo y
+   * esos 190 px son los que separan las series del borde de la pantalla.
+   * No se guarda en el borrador a propósito: es cómo se está mirando la
+   * pantalla ahora, no parte del entreno que se apunta.
+   */
+  readonly previaAbierta = signal(true);
   readonly confirmarFin = signal(false);
   readonly confirmarSalir = signal(false);
   readonly guardando = signal(false);
@@ -134,6 +145,18 @@ export class SesionGuiada {
     this.ejercicios().reduce((total, e) => total + e.sets.length, 0),
   );
 
+  /**
+   * Lo que lleva hecho el entreno entero, de 0 a 100.
+   *
+   * Series y no kilos: el entreno de hoy puede ser más ligero que el de ayer y
+   * seguir estando a la mitad, y una barra de kilos en un día de técnica o de
+   * peso corporal no se movería nunca.
+   */
+  readonly progreso = computed(() => {
+    const totales = this.seriesTotales();
+    return totales ? Math.round((this.seriesHechas() / totales) * 100) : 0;
+  });
+
   readonly plan = computed(() => {
     const ejercicio = this.actual();
     if (!ejercicio?.targetSets || !ejercicio.targetRepsMin) return null;
@@ -166,18 +189,22 @@ export class SesionGuiada {
     return record.reps ? `${record.reps} reps` : null;
   });
 
-  /** Lo que trabaja el entreno entero, no solo el ejercicio de la pantalla. */
-  readonly musculosDeLaSesion = computed(() => [
-    ...new Set(
-      this.ejercicios()
-        .map((e) => e.exercise.target)
-        .filter((m): m is string => !!m),
-    ),
-  ]);
+  /**
+   * Lo que trabaja el ejercicio que esta en pantalla, no el entreno entero.
+   *
+   * Antes la silueta resumía toda la sesión. Pero a media serie la pregunta no
+   * es qué se trabaja hoy —eso se eligió al montar la rutina— sino si esto que
+   * estoy haciendo va donde creo que va; y una silueta con los seis músculos
+   * del dia encendidos no contesta a eso.
+   */
+  readonly musculosDelEjercicio = computed(() => {
+    const objetivo = this.actual()?.exercise.target;
+    return objetivo ? [objetivo] : [];
+  });
 
-  readonly musculosSecundarios = computed(() => {
-    const principales = new Set(this.musculosDeLaSesion());
-    const todos = this.ejercicios().flatMap((e) => e.exercise.secondaryMuscles ?? []);
+  readonly secundariosDelEjercicio = computed(() => {
+    const principales = new Set(this.musculosDelEjercicio());
+    const todos = this.actual()?.exercise.secondaryMuscles ?? [];
     return [...new Set(todos)].filter((m) => !principales.has(m));
   });
 
@@ -480,6 +507,10 @@ export class SesionGuiada {
 
   cerrarMusculos(): void {
     this.musculosAbiertos.set(false);
+  }
+
+  alternarPrevia(): void {
+    this.previaAbierta.update((abierta) => !abierta);
   }
 
   cerrarNota(): void {

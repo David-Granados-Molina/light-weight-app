@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { MUSCULO } from '../../../core/models/catalogo-labels';
 
 type Region =
   | 'trapecios' | 'elevador' | 'hombros' | 'pectorales' | 'serratos' | 'abdominales'
@@ -33,7 +34,7 @@ const ETIQUETA: Record<Region, string> = {
   gemelos: 'gemelos',
 };
 
-const REGIONES_DE: Record<string, Region[]> = {
+const DEL_CATALOGO: Record<string, Region[]> = {
   pectorals: ['pectorales'],
   lats: ['dorsales'],
   delts: ['hombros'],
@@ -53,6 +54,45 @@ const REGIONES_DE: Record<string, Region[]> = {
   'serratus anterior': ['serratos'],
   'levator scapulae': ['elevador'],
 };
+
+/**
+ * Lo que se escribe a mano y el catálogo no contempla.
+ *
+ * Un ejercicio propio de la galería lleva los músculos que teclee su dueño, y
+ * ahí nadie escribe "spine": escribe "Core" o "Espalda baja". Sin esto la
+ * silueta sale en blanco justo en los ejercicios que uno se ha montado.
+ */
+const ALIAS: Record<string, Region[]> = {
+  core: ['abdominales'],
+  abdomen: ['abdominales'],
+  hombro: ['hombros'],
+  hombros: ['hombros'],
+  pecho: ['pectorales'],
+  espalda: ['dorsales', 'espalda-alta'],
+  'espalda baja': ['lumbares'],
+  'lower back': ['lumbares'],
+  'upper arms': ['biceps', 'triceps'],
+  'hip flexors': ['cuadriceps'],
+  glúteo: ['gluteos'],
+  dorsales: ['dorsales'],
+  lumbares: ['lumbares'],
+};
+
+/**
+ * El mismo músculo llega escrito de dos maneras: en inglés desde el catálogo de
+ * la API y en español desde las fichas propias. Las dos tienen que encender la
+ * misma región, y las españolas se derivan de la tabla de etiquetas en vez de
+ * copiarse a mano para que añadir un músculo al catálogo no obligue a tocar
+ * también este fichero.
+ */
+const REGIONES_DE: Record<string, Region[]> = (() => {
+  const tabla: Record<string, Region[]> = { ...DEL_CATALOGO };
+  for (const [clave, etiqueta] of Object.entries(MUSCULO)) {
+    const regiones = DEL_CATALOGO[clave];
+    if (regiones) tabla[etiqueta.toLowerCase()] = regiones;
+  }
+  return { ...tabla, ...ALIAS };
+})();
 
 const BRAZO_BICEPS = 'M72 52 L80 54 L78 78 L71 76 Z';
 const ANTEBRAZO = 'M71 80 L78 80 L82 108 L75 108 Z';
