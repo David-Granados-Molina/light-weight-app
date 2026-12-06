@@ -1,6 +1,6 @@
 /*
- * Las siluetas: el contorno del cuerpo y una forma por músculo, de frente y de
- * espalda.
+ * La silueta de hombre: el contorno del cuerpo y una forma por músculo, de
+ * frente y de espalda. La de mujer está en siluetas-mujer.ts.
  *
  * Convertido de MuscleMap, de Melih Colpan (https://github.com/melihcolpan/MuscleMap),
  * bajo licencia MIT. MuscleMap publica sus trazados como código Swift y no como
@@ -13,7 +13,7 @@
  * Las partes sin `region` —cabeza, cuello, manos, pies, rodillas, tobillos— son
  * el contorno y nunca se encienden.
  *
- * Generado. No se edita a mano.
+ * Generado por tools/siluetas.py. No se edita a mano.
  */
 
 export type Region =
@@ -49,7 +49,7 @@ export interface Vista {
   readonly formas: readonly Forma[];
 }
 
-export const VISTAS: readonly Vista[] = [
+export const VISTAS_HOMBRE: readonly Vista[] = [
   {
     id: 'frente',
     viewBox: '0 95 727 1280',

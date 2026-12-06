@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { aRegiones, clasificar, ETIQUETA } from './musculos';
-import { Region, VISTAS } from './siluetas';
+import { VISTAS_MUJER } from './siluetas-mujer';
+import { Region, Vista, VISTAS_HOMBRE } from './siluetas';
+
+const CUERPOS: [string, readonly Vista[]][] = [
+  ['hombre', VISTAS_HOMBRE],
+  ['mujer', VISTAS_MUJER],
+];
 
 /** Para escribir `expect(…).toEqual(['pectorales'])` sin pelearse con el Set. */
 function regiones(...nombres: (string | null | undefined)[]): Region[] {
@@ -53,14 +59,14 @@ describe('aRegiones', () => {
   });
 });
 
-describe('las etiquetas y las siluetas', () => {
+describe.each(CUERPOS)('las etiquetas y la silueta de %s', (_sexo, vistas) => {
   /*
    * Si una región de la silueta se queda sin etiqueta, la lista de músculos de
    * la sesión enseñaría "undefined" en una barra.
    */
   it('toda región dibujada tiene nombre', () => {
     const dibujadas = new Set(
-      VISTAS.flatMap((vista) => vista.formas.map((forma) => forma.region)).filter(
+      vistas.flatMap((vista) => vista.formas.map((forma) => forma.region)).filter(
         (region): region is Region => region !== null,
       ),
     );
@@ -71,7 +77,7 @@ describe('las etiquetas y las siluetas', () => {
 
   /* Y al revés: una etiqueta sin forma sería una fila que la silueta ignora. */
   it('todo nombre se puede dibujar', () => {
-    const dibujadas = new Set(VISTAS.flatMap((vista) => vista.formas.map((forma) => forma.region)));
+    const dibujadas = new Set(vistas.flatMap((vista) => vista.formas.map((forma) => forma.region)));
 
     for (const region of Object.keys(ETIQUETA)) expect(dibujadas.has(region as Region)).toBe(true);
   });

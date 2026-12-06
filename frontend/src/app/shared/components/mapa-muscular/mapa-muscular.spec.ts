@@ -2,7 +2,8 @@ import { ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MapaMuscular } from './mapa-muscular';
-import { Region } from './siluetas';
+import { VISTAS_MUJER } from './siluetas-mujer';
+import { Region, VISTAS_HOMBRE } from './siluetas';
 
 describe('MapaMuscular', () => {
   let fixture: ComponentFixture<MapaMuscular>;
@@ -69,6 +70,22 @@ describe('MapaMuscular', () => {
     ref.setInput('compacto', true);
     pintar(['pectorales']);
     expect(fixture.nativeElement.textContent.trim()).toBe('');
+  });
+
+  /*
+   * El sexo solo cambia el cuerpo que se dibuja, y quien no lo ha dicho sigue
+   * viendo el que veía antes de que existiera el campo.
+   */
+  it.each([
+    ['no_indicado', VISTAS_HOMBRE],
+    ['hombre', VISTAS_HOMBRE],
+    ['mujer', VISTAS_MUJER],
+  ])('con sexo %s dibuja su silueta', (sexo, esperadas) => {
+    ref.setInput('sexo', sexo);
+    pintar([]);
+    expect(fixture.componentInstance.vistas().map((v) => v.viewBox)).toEqual(
+      esperadas.map((v) => v.viewBox),
+    );
   });
 
   it('con rótulos dice de qué lado es cada silueta', () => {

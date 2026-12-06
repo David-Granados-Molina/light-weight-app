@@ -5,8 +5,21 @@ import {
   computed,
   input,
 } from '@angular/core';
+import { Sexo } from '../../../core/models/auth.model';
 import { ETIQUETA } from './musculos';
-import { Region, VISTAS } from './siluetas';
+import { VISTAS_MUJER } from './siluetas-mujer';
+import { Region, Vista, VISTAS_HOMBRE } from './siluetas';
+
+/**
+ * Qué cuerpo se dibuja. Sin sexo indicado va el de hombre: es el que había
+ * antes de que existiera el campo, así que quien no contesta no ve cambiar
+ * nada.
+ */
+const CUERPO: Record<Sexo, readonly Vista[]> = {
+  no_indicado: VISTAS_HOMBRE,
+  hombre: VISTAS_HOMBRE,
+  mujer: VISTAS_MUJER,
+};
 
 type Estado = 'trabajado' | 'pendiente' | 'inerte';
 
@@ -50,6 +63,9 @@ export class MapaMuscular {
    */
   readonly compacto = input(false, { transform: booleanAttribute });
 
+  /** Qué silueta se dibuja. */
+  readonly sexo = input<Sexo>('no_indicado');
+
   readonly vistas = computed<VistaPintada[]>(() => {
     const vivos = new Set(this.trabajados());
     const apagados = new Set(this.pendientes());
@@ -60,7 +76,7 @@ export class MapaMuscular {
           ? 'pendiente'
           : 'inerte';
 
-    return VISTAS.map((vista) => ({
+    return CUERPO[this.sexo()].map((vista) => ({
       id: vista.id,
       viewBox: vista.viewBox,
       rotulo: vista.id === 'frente' ? 'Frente' : 'Espalda',

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Sexo } from '../../core/models/auth.model';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeMode, ThemeService } from '../../core/services/theme.service';
 import { AvatarService } from '../../core/services/avatar.service';
@@ -40,10 +41,22 @@ export class Profile implements OnDestroy {
   readonly isAdmin = computed(() => this.user()?.isAdmin ?? false);
   readonly avatarId = signal<string | null>(null);
   readonly themeColor = signal('#ffbf00');
+  readonly sexo = signal<Sexo>('no_indicado');
   readonly initial = computed(() => (this.name().charAt(0) || '?').toUpperCase());
 
   readonly avatarIds = AVATAR_IDS;
   readonly themeOptions = THEME_OPTIONS;
+  readonly sexoOptions: { key: Sexo; label: string }[] = [
+    { key: 'no_indicado', label: 'Sin indicar' },
+    { key: 'hombre', label: 'Hombre' },
+    { key: 'mujer', label: 'Mujer' },
+  ];
+
+  selectSexo(sexo: Sexo): void {
+    this.tocado.set(true);
+    this.sexo.set(sexo);
+    this.success.set(false);
+  }
 
   /** Claro / oscuro / el que diga el sistema. */
   readonly themeMode = this.themeService.mode;
@@ -91,6 +104,7 @@ export class Profile implements OnDestroy {
       this.name.set(user.name);
       this.avatarId.set(user.avatarUrl);
       this.themeColor.set(user.themeColor ?? '#ffbf00');
+      this.sexo.set(user.sex);
     });
   }
 
@@ -150,7 +164,12 @@ export class Profile implements OnDestroy {
     this.saving.set(true);
     this.error.set(null);
     this.authService
-      .updateProfile({ name: this.name().trim(), avatarUrl: this.avatarId(), themeColor: this.themeColor() })
+      .updateProfile({
+        name: this.name().trim(),
+        avatarUrl: this.avatarId(),
+        themeColor: this.themeColor(),
+        sex: this.sexo(),
+      })
       .subscribe({
         next: () => {
           this.saving.set(false);

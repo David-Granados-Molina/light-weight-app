@@ -102,6 +102,7 @@
         >
           <app-mapa-muscular
             compacto
+            [sexo]="sexo()"
             [trabajados]="musculosTrabajados()"
             [pendientes]="musculosPendientes()"
           />
@@ -726,7 +727,11 @@
 
 @if (musculosAbiertos()) {
   <app-hoja-inferior titulo="Qué se trabaja en este ejercicio" (cerrada)="cerrarMusculos()">
-    <app-mapa-muscular [trabajados]="musculosTrabajados()" [pendientes]="musculosPendientes()" />
+    <app-mapa-muscular
+      [sexo]="sexo()"
+      [trabajados]="musculosTrabajados()"
+      [pendientes]="musculosPendientes()"
+    />
 
     <p class="leyenda" aria-hidden="true">
       <span class="leyenda-punto punto-trabajado"></span> Principal

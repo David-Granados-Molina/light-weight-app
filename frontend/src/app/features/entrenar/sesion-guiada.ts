@@ -17,6 +17,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { interval } from 'rxjs';
+import { Sexo } from '../../core/models/auth.model';
 import { Exercise, InputType } from '../../core/models/exercise.model';
 import { SessionInput, SessionSet } from '../../core/models/session.model';
 import {
@@ -25,6 +26,7 @@ import {
   WorkoutDraftStore,
 } from '../../core/services/workout-draft.store';
 import { RecordEjercicio, SessionService } from '../../core/services/session.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ProgressService } from '../../core/services/progress.service';
 import { ProgressData, ProgressSession } from '../../core/models/progress.model';
 import { Pitidos } from '../../core/services/pitidos';
@@ -106,6 +108,10 @@ export class SesionGuiada {
   private readonly destroyRef = inject(DestroyRef);
   private readonly pitidos = inject(Pitidos);
   private readonly progressService = inject(ProgressService);
+  private readonly authService = inject(AuthService);
+
+  /** Qué silueta dibuja el mapa muscular. */
+  readonly sexo = computed<Sexo>(() => this.authService.currentUser()?.sex ?? 'no_indicado');
 
   readonly reloj = reloj;
   readonly formatearValor = formatearValor;

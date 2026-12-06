@@ -13,6 +13,7 @@ const USUARIO: AuthUser = {
   email: 'david@ejemplo.com',
   avatarUrl: null,
   themeColor: null,
+  sex: 'hombre',
   isAdmin: true,
 };
 

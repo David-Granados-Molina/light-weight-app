@@ -29,6 +29,24 @@
         <input id="prof-email" class="lw-input" type="email" [value]="email()" disabled />
         <p class="prof-hint">El email no se puede cambiar.</p>
       </div>
+
+      <div class="lw-field">
+        <span class="lw-label">Sexo</span>
+        <div class="prof-mode-switch" role="group" aria-label="Sexo">
+          @for (option of sexoOptions; track option.key) {
+            <button
+              type="button"
+              class="prof-mode-btn"
+              [class.is-active]="sexo() === option.key"
+              [attr.aria-pressed]="sexo() === option.key"
+              (click)="selectSexo(option.key)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+        <p class="prof-hint">Solo cambia la silueta del mapa muscular.</p>
+      </div>
     </section>
 
     <div class="prof-settings">

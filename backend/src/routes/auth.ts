@@ -1,4 +1,5 @@
 import { randomInt } from 'crypto';
+import { Sex } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { isAdminEmail, TEST_USER_EMAIL } from '../lib/accounts';
@@ -23,6 +24,7 @@ function toPublicUser(user: {
   email: string;
   avatarUrl?: string | null;
   themeColor?: string | null;
+  sex?: Sex | null;
 }) {
   return {
     id: user.id,
@@ -30,6 +32,7 @@ function toPublicUser(user: {
     email: user.email,
     avatarUrl: user.avatarUrl ?? null,
     themeColor: user.themeColor ?? null,
+    sex: user.sex ?? 'no_indicado',
     isAdmin: isAdminEmail(user.email),
   };
 }
@@ -185,6 +188,7 @@ const updateMeSchema = z.object({
     .nullable()
     .optional(),
   themeColor: z.enum(THEME_COLORS as [string, ...string[]]).nullable().optional(),
+  sex: z.enum(['no_indicado', 'hombre', 'mujer']).optional(),
 });
 
 authRouter.patch('/me', requireAuth, renovarToken, asyncHandler(async (req, res) => {

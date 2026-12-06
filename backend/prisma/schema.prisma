@@ -20,6 +20,15 @@ enum ExerciseType {
   cardio
 }
 
+/// El sexo de quien usa la app. Solo decide qué silueta se dibuja en el mapa
+/// muscular, así que no es obligatorio: quien no lo diga ve la de hombre, que
+/// era la única que había.
+enum Sex {
+  no_indicado
+  hombre
+  mujer
+}
+
 enum InputType {
   peso
   reps
@@ -34,6 +43,7 @@ model User {
   email             String             @unique
   avatarUrl         String?
   themeColor        String?
+  sex               Sex                @default(no_indicado)
   createdAt         DateTime           @default(now())
   routines          Routine[]
   sessions          WorkoutSession[]
