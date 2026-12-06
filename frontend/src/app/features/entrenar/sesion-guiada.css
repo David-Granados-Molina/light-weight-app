@@ -1,7 +1,12 @@
 .sesion {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: 0 var(--gutter) calc(var(--tabbar-h) + var(--s-12) + var(--safe-b));
+  /* Sin canalón horizontal propio: `.app-main` ya lo pone. Repetirlo aquí
+     dejaba 32 de los 375 px de un móvil en margen, justo en la pantalla cuya
+     fila es una rejilla de números. Los bloques que sangran a pantalla completa
+     siguen saliéndose con su margen negativo, que ahora escapa del canalón de
+     `.app-main` en vez del de esta pantalla. */
+  padding: 0 0 calc(var(--tabbar-h) + var(--s-12) + var(--safe-b));
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
@@ -132,13 +137,13 @@
   color: inherit;
 }
 
-.chip-aqui {
+.chip-aquí {
   background: var(--accent-solid);
   border-color: var(--accent-solid);
   color: var(--accent-ink);
 }
 
-.chip-aqui small {
+.chip-aquí small {
   color: inherit;
   opacity: 0.75;
 }
@@ -329,7 +334,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  padding: var(--s-3);
+  /* Más apretado que una tarjeta de texto: aquí lo que se mira son las ruedas,
+     y cada píxel de relleno se lo quita al hueco donde va la cifra. */
+  padding: var(--s-2);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -344,7 +351,7 @@
      único a lo que se viene a esta pantalla. */
   grid-template-columns: max(2.2em, 34px) minmax(0, 1fr) max(2.6em, 44px);
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
 }
 
 /*
@@ -356,8 +363,10 @@
  */
 .serie-campos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.5em, 1fr));
-  gap: var(--s-2);
+  /* El mínimo son los 68 px de los dos botones de la rueda más sitio para
+     "202,5": por debajo de eso la cifra se queda en cuatro píxeles. */
+  grid-template-columns: repeat(auto-fit, minmax(6.9em, 1fr));
+  gap: var(--s-1);
 }
 
 .series-cabecera {
@@ -439,49 +448,29 @@
   color: var(--accent-ink);
 }
 
+/*
+ * La casilla de una serie: la rueda y, encima, lo que se hizo en esta misma
+ * serie el último día. El fantasma va en `--t-xs` y apagado porque es
+ * referencia, no dato que se esté escribiendo.
+ */
 .campo {
   display: grid;
-  /* El valor tiene que quedar por encima de 24px incluso con tres columnas: es
-     el objetivo mínimo, y antes se quedaba en 20px entre los dos pasos. */
-  grid-template-columns: 30px minmax(24px, 1fr) 30px;
-  align-items: center;
-  border-radius: var(--r-sm);
-  background: var(--surface-hover);
-}
-
-.campo-paso {
-  height: 38px;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--t-lead);
-  cursor: pointer;
-}
-
-.campo-paso:hover {
-  color: var(--text);
-}
-
-.campo-valor {
+  gap: 2px;
   min-width: 0;
-  height: 38px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--t-body);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
-.campo-valor:focus-visible {
-  /* `--accent-line` es un token de bordes y aquí se queda en 1,8:1; el anillo de
-     foco tiene que verse, y es donde se teclean los kilos. */
-  outline: 2px solid var(--accent-text);
-  outline-offset: -2px;
-  border-radius: var(--r-xs);
+.campo-fantasma {
+  text-align: center;
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+/* Sin histórico se pinta un guion, no un hueco: la fila tiene que medir lo
+   mismo con dato y sin él, o la hoja da saltos al cambiar de ejercicio. */
+.fantasma-vacio {
+  color: var(--line-strong);
 }
 
 button.col-check {
@@ -496,7 +485,9 @@ button.col-check {
   background: transparent;
   color: transparent;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 button.col-check:hover {

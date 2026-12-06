@@ -19,15 +19,20 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { interval } from 'rxjs';
 import { Exercise, InputType } from '../../core/models/exercise.model';
 import { SessionInput, SessionSet } from '../../core/models/session.model';
-import { AddedExercise, SetEntry, WorkoutDraftStore } from '../../core/services/workout-draft.store';
+import {
+  AddedExercise,
+  SetEntry,
+  WorkoutDraftStore,
+} from '../../core/services/workout-draft.store';
 import { RecordEjercicio, SessionService } from '../../core/services/session.service';
-import { effectiveInputType, formatSets, relativeDayLabel } from '../../core/utils/format';
+import { effectiveInputType, relativeDayLabel } from '../../core/utils/format';
 import { enEspanol, EQUIPO, MUSCULO } from '../../core/models/catalogo-labels';
 import { videoEmbedUrl } from '../../core/utils/video';
 import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { HojaInferior } from '../../shared/components/hoja-inferior/hoja-inferior';
 import { MapaMuscular } from '../../shared/components/mapa-muscular/mapa-muscular';
+import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
 import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
 import { Deslizable } from './deslizable';
 
@@ -53,7 +58,7 @@ const DESCANSO_POR_DEFECTO = 90;
  */
 @Component({
   selector: 'app-sesion-guiada',
-  imports: [BuscadorEjercicios, ConfirmDialog, Deslizable, HojaInferior, MapaMuscular],
+  imports: [BuscadorEjercicios, ConfirmDialog, Deslizable, HojaInferior, MapaMuscular, NumberWheel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sesion-guiada.html',
   styleUrl: './sesion-guiada.css',
@@ -123,7 +128,9 @@ export class SesionGuiada {
     this.ejercicios().reduce((total, e) => total + e.sets.filter((s) => s.hecha).length, 0),
   );
 
-  readonly seriesTotales = computed(() => this.ejercicios().reduce((total, e) => total + e.sets.length, 0));
+  readonly seriesTotales = computed(() =>
+    this.ejercicios().reduce((total, e) => total + e.sets.length, 0),
+  );
 
   readonly plan = computed(() => {
     const ejercicio = this.actual();
@@ -132,13 +139,18 @@ export class SesionGuiada {
     return planDe(ejercicio.targetSets, ejercicio.targetRepsMin, ejercicio.targetRepsMax);
   });
 
+  /*
+   * Solo la fecha. Los pesos y las reps de aquel día ya están en la casilla
+   * fantasma de cada serie, en su columna y encima de la rueda donde se compara
+   * de un vistazo; repetirlos aquí seguidos era la misma lista dos veces, y en
+   * un móvil ocupaba dos renglones.
+   */
   readonly ultimaVezTexto = computed(() => {
     const ejercicio = this.actual();
     const previa = ejercicio ? this.ultimaVez()[ejercicio.exercise.id] : null;
     if (!ejercicio || !previa?.sets.length) return null;
 
-    const modo = previa.inputTypeOverride ?? ejercicio.exercise.inputType;
-    return `${relativeDayLabel(previa.date)}: ${formatSets(previa.sets, modo)}`;
+    return relativeDayLabel(previa.date);
   });
 
   readonly mejorTexto = computed(() => {
@@ -153,9 +165,13 @@ export class SesionGuiada {
   });
 
   /** Lo que trabaja el entreno entero, no solo el ejercicio de la pantalla. */
-  readonly musculosDeLaSesion = computed(() =>
-    [...new Set(this.ejercicios().map((e) => e.exercise.target).filter((m): m is string => !!m))],
-  );
+  readonly musculosDeLaSesion = computed(() => [
+    ...new Set(
+      this.ejercicios()
+        .map((e) => e.exercise.target)
+        .filter((m): m is string => !!m),
+    ),
+  ]);
 
   readonly musculosSecundarios = computed(() => {
     const principales = new Set(this.musculosDeLaSesion());
@@ -278,46 +294,37 @@ export class SesionGuiada {
   private cambiarSeries(cambio: (series: SetEntry[]) => SetEntry[]): void {
     const indice = this.indice();
     this.ejercicios.update((lista) =>
-      lista.map((ejercicio, i) => (i === indice ? { ...ejercicio, sets: cambio(ejercicio.sets) } : ejercicio)),
+      lista.map((ejercicio, i) =>
+        i === indice ? { ...ejercicio, sets: cambio(ejercicio.sets) } : ejercicio,
+      ),
     );
   }
 
-  ajustar(indiceSerie: number, columna: Columna, signo: 1 | -1): void {
+  /** Lo que devuelve la rueda. El objeto de la serie se reconstruye, nunca se toca. */
+  fijar(indiceSerie: number, columna: Columna, valor: number | null): void {
     this.cambiarSeries((series) =>
-      series.map((serie, i) => {
-        if (i !== indiceSerie) return serie;
-
-        const actual = serie[columna.campo] ?? 0;
-        const nuevo = Math.max(0, Math.round((actual + columna.paso * signo) * 100) / 100);
-        return { ...serie, [columna.campo]: nuevo };
-      }),
+      series.map((serie, i) =>
+        i === indiceSerie ? { ...serie, [columna.campo]: valor ?? undefined } : serie,
+      ),
     );
   }
 
   /**
-   * Lo que se teclea en un campo de la serie.
+   * Lo que se hizo en esa misma serie el último día, para enseñarlo encima de
+   * la rueda.
    *
-   * El campo que se queda vacío vuelve a no tener valor, no pasa a valer cero:
-   * `Number('')` es 0, y con eso un hueco en blanco se guardaba como "0 kg"
-   * apuntado a mano.
-   *
-   * Y si lo escrito no es un número, hay que devolver el campo a su valor. El
-   * `value` está enlazado a la señal, así que al no cambiar la señal Angular no
-   * reescribe el DOM: sin esto el campo se queda enseñando "80kg" mientras el
-   * entreno guarda otra cosa.
+   * Es la casilla fantasma de la hoja de registro: comparar deja de depender de
+   * la memoria porque la serie de hoy y la del otro día ocupan el mismo sitio.
+   * Sin dato se devuelve `null` y la plantilla pinta un guion, para que la fila
+   * no cambie de altura entre un ejercicio con histórico y otro sin él.
    */
-  escribir(indiceSerie: number, columna: Columna, campo: HTMLInputElement): void {
-    const texto = campo.value.trim();
-    const numero = texto === '' ? undefined : Number(texto.replace(',', '.'));
+  fantasma(indiceSerie: number, columna: Columna): string | null {
+    const ejercicio = this.actual();
+    const previa = ejercicio ? this.ultimaVez()[ejercicio.exercise.id] : null;
+    const serie = previa?.sets[indiceSerie];
+    const valor = serie?.[columna.campo];
 
-    if (numero !== undefined && (Number.isNaN(numero) || numero < 0)) {
-      campo.value = formatearValor(valorDe(this.actual()?.sets[indiceSerie] ?? {}, columna.campo), columna.decimales);
-      return;
-    }
-
-    this.cambiarSeries((series) =>
-      series.map((serie, i) => (i === indiceSerie ? { ...serie, [columna.campo]: numero } : serie)),
-    );
+    return valor === null || valor === undefined ? null : formatearValor(valor, columna.decimales);
   }
 
   /**
@@ -544,7 +551,9 @@ export class SesionGuiada {
         this.guardando.set(false);
         // Un 400 es un cuerpo que no va a colar nunca: invitar a reintentar deja
         // al usuario dándole a Terminar con un entreno que no se puede guardar.
-        this.errorAlGuardar.set(err instanceof HttpErrorResponse && err.status === 400 ? 'rechazado' : 'red');
+        this.errorAlGuardar.set(
+          err instanceof HttpErrorResponse && err.status === 400 ? 'rechazado' : 'red',
+        );
       },
     });
   }
@@ -561,5 +570,7 @@ function masFrecuente<T extends string>(valores: T[]): T {
   const cuenta = new Map<T, number>();
   for (const valor of valores) cuenta.set(valor, (cuenta.get(valor) ?? 0) + 1);
 
-  return [...cuenta.entries()].reduce((mejor, actual) => (actual[1] > mejor[1] ? actual : mejor))[0];
+  return [...cuenta.entries()].reduce((mejor, actual) =>
+    actual[1] > mejor[1] ? actual : mejor,
+  )[0];
 }

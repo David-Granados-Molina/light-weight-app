@@ -3,7 +3,16 @@
 
   <header class="ses-barra">
     <button type="button" class="ses-salir" (click)="confirmarSalir.set(true)">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
         <path d="M15 18l-6-6 6-6" />
       </svg>
       <span class="ses-salir-texto">Inicio</span>
@@ -47,15 +56,33 @@
           }
         </div>
 
-        <button type="button" class="ficha-quitar" aria-label="Quitar este ejercicio del entreno" (click)="confirmarQuitar.set(true)">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" />
+        <button
+          type="button"
+          class="ficha-quitar"
+          aria-label="Quitar este ejercicio del entreno"
+          (click)="confirmarQuitar.set(true)"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M4 7h16M10 11v6M14 11v6M6 7l1 12.5A1.5 1.5 0 0 0 8.5 21h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"
+            />
           </svg>
         </button>
       </div>
 
       @if (calentamiento()) {
-        <button type="button" class="ficha-calentamiento" (click)="calentamientoAbierto.set(true)">Ver el calentamiento de la rutina</button>
+        <button type="button" class="ficha-calentamiento" (click)="calentamientoAbierto.set(true)">
+          Ver el calentamiento de la rutina
+        </button>
       }
 
       <div class="ficha-medios">
@@ -71,14 +98,23 @@
             ></iframe>
           </div>
         } @else if (ejercicio.exercise.imageUrl) {
-          <img class="ficha-foto" [src]="ejercicio.exercise.imageUrl" alt="" loading="lazy" decoding="async" />
+          <img
+            class="ficha-foto"
+            [src]="ejercicio.exercise.imageUrl"
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
         }
 
         <!-- La miniatura de músculos abre la tarjeta de toda la sesión, no la
              de este ejercicio: lo que se quiere saber a media serie es qué se
              está trabajando hoy. -->
         <button type="button" class="ficha-musculos" (click)="musculosAbiertos.set(true)">
-          <app-mapa-muscular [musculos]="musculosDeLaSesion()" [secundarios]="musculosSecundarios()" />
+          <app-mapa-muscular
+            [musculos]="musculosDeLaSesion()"
+            [secundarios]="musculosSecundarios()"
+          />
           <span class="ficha-musculos-pie">Qué trabaja</span>
         </button>
       </div>
@@ -137,7 +173,12 @@
               <span class="pista-accion pista-borrar" aria-hidden="true">Borrar</span>
               <span class="pista-accion pista-copiar" aria-hidden="true">Copiar</span>
 
-              <div class="serie" appDeslizable (haciaIzquierda)="borrarSerie(i)" (haciaDerecha)="copiarSerie(i)">
+              <div
+                class="serie"
+                appDeslizable
+                (haciaIzquierda)="borrarSerie(i)"
+                (haciaDerecha)="copiarSerie(i)"
+              >
                 <button
                   type="button"
                   #numSerie
@@ -147,32 +188,33 @@
                   [attr.aria-expanded]="menuSerie() === i"
                   [attr.aria-label]="'Opciones de la serie ' + (i + 1)"
                   (click)="alternarMenu(i)"
-                >{{ i + 1 }}</button>
+                >
+                  {{ i + 1 }}
+                </button>
 
                 <div class="serie-campos">
                   @for (columna of columnas(); track columna.campo) {
                     <div class="campo">
-                      <button
-                        type="button"
-                        class="campo-paso"
-                        [attr.aria-label]="'Bajar ' + columna.etiqueta + ' de la serie ' + (i + 1)"
-                        (click)="ajustar(i, columna, -1)"
-                      >−</button>
-                      <input
-                        class="campo-valor"
-                        type="text"
-                        inputmode="decimal"
-                        #campoValor
-                        [attr.aria-label]="columna.etiqueta + ' de la serie ' + (i + 1)"
-                        [value]="formatearValor(valorDe(serie, columna.campo), columna.decimales)"
-                        (change)="escribir(i, columna, campoValor)"
+                      <!-- La casilla fantasma: lo que se levantó en esta misma
+                           serie el último día, justo encima de donde se apunta
+                           la de hoy. -->
+                      <span class="campo-fantasma" [class.fantasma-vacio]="!fantasma(i, columna)">
+                        {{ fantasma(i, columna) ?? '–' }}
+                        <span class="lw-sr-only">
+                          {{ fantasma(i, columna) ? 'la última vez' : 'sin dato de la última vez' }}
+                        </span>
+                      </span>
+
+                      <app-number-wheel
+                        compact
+                        [min]="0"
+                        [max]="columna.max"
+                        [step]="columna.paso"
+                        [decimals]="columna.decimales"
+                        [label]="columna.etiqueta"
+                        [value]="valorDe(serie, columna.campo)"
+                        (valueChange)="fijar(i, columna, $event)"
                       />
-                      <button
-                        type="button"
-                        class="campo-paso"
-                        [attr.aria-label]="'Subir ' + columna.etiqueta + ' de la serie ' + (i + 1)"
-                        (click)="ajustar(i, columna, 1)"
-                      >+</button>
                     </div>
                   }
                 </div>
@@ -185,7 +227,17 @@
                   [attr.aria-label]="'Marcar la serie ' + (i + 1) + ' como hecha'"
                   (click)="marcar(i)"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
                     <path d="M5 13l4.5 4.5L19 7" />
                   </svg>
                 </button>
@@ -193,8 +245,17 @@
             </div>
 
             @if (menuSerie() === i) {
-              <div class="serie-menu" role="menu" [attr.aria-label]="'Opciones de la serie ' + (i + 1)">
-                <button type="button" role="menuitem" class="serie-menu-opcion" (click)="copiarSerie(i)">
+              <div
+                class="serie-menu"
+                role="menu"
+                [attr.aria-label]="'Opciones de la serie ' + (i + 1)"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="serie-menu-opcion"
+                  (click)="copiarSerie(i)"
+                >
                   Copiar abajo
                 </button>
                 <button
@@ -212,27 +273,60 @@
         }
 
         <button type="button" class="series-anadir" (click)="anadirSerie()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
             <path d="M12 5v14M5 12h14" />
           </svg>
           Añadir serie
         </button>
 
         <p class="series-pista">
-          Desliza una serie a la izquierda para borrarla o a la derecha para copiarla abajo, o toca su número.
+          Desliza una serie a la izquierda para borrarla o a la derecha para copiarla abajo, o toca
+          su número.
         </p>
       </div>
 
       <nav class="ses-mover" aria-label="Cambiar de ejercicio">
         <button type="button" class="mover" [disabled]="indice() === 0" (click)="anterior()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
             <path d="M15 18l-6-6 6-6" />
           </svg>
           Anterior
         </button>
-        <button type="button" class="mover" [disabled]="indice() >= ejercicios().length - 1" (click)="siguiente()">
+        <button
+          type="button"
+          class="mover"
+          [disabled]="indice() >= ejercicios().length - 1"
+          (click)="siguiente()"
+        >
           Siguiente
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
             <path d="M9 6l6 6-6 6" />
           </svg>
         </button>
@@ -243,18 +337,22 @@
   }
 
   <div class="ses-acciones">
-    <button type="button" class="ses-accion" (click)="abrirBuscador($event)">Añadir ejercicio</button>
+    <button type="button" class="ses-accion" (click)="abrirBuscador($event)">
+      Añadir ejercicio
+    </button>
     <button type="button" class="ses-accion" (click)="notaAbierta.set(true)">
       {{ notas() ? 'Editar nota de la sesión' : 'Añadir nota de la sesión' }}
     </button>
   </div>
 
   @if (errorAlGuardar() === 'red') {
-    <p class="ses-error" role="alert">No se ha podido guardar el entreno. Sigue aquí: vuelve a darle a Terminar.</p>
+    <p class="ses-error" role="alert">
+      No se ha podido guardar el entreno. Sigue aquí: vuelve a darle a Terminar.
+    </p>
   } @else if (errorAlGuardar() === 'rechazado') {
     <p class="ses-error" role="alert">
-      El servidor no ha aceptado este entreno, así que volver a darle a Terminar no va a servir. Comprueba que todos los
-      ejercicios siguen en tu galería y quita el que no lo esté.
+      El servidor no ha aceptado este entreno, así que volver a darle a Terminar no va a servir.
+      Comprueba que todos los ejercicios siguen en tu galería y quita el que no lo esté.
     </p>
   }
   <!-- Lo que pasa sin que se vea: fuera del cronómetro, que no debe parlotear. -->
@@ -267,19 +365,51 @@
   <div class="descanso" role="timer" aria-live="off" aria-label="Descanso">
     <p class="descanso-reloj">
       <span class="descanso-tiempo">{{ reloj(descansoRestante()!) }}</span>
-      <span class="descanso-rotulo" aria-hidden="true">{{ descansoPausadoEn() ? 'En pausa' : 'Descanso' }}</span>
+      <span class="descanso-rotulo" aria-hidden="true">{{
+        descansoPausadoEn() ? 'En pausa' : 'Descanso'
+      }}</span>
     </p>
 
-    <button type="button" class="descanso-btn" aria-label="Quitar 15 segundos al descanso" (click)="ajustarDescanso(-15)">−15s</button>
-    <button type="button" class="descanso-btn" aria-label="Añadir 15 segundos al descanso" (click)="ajustarDescanso(15)">+15s</button>
-    <button type="button" class="descanso-btn" [attr.aria-label]="descansoPausadoEn() ? 'Reanudar' : 'Pausar'" (click)="alternarPausa()">
+    <button
+      type="button"
+      class="descanso-btn"
+      aria-label="Quitar 15 segundos al descanso"
+      (click)="ajustarDescanso(-15)"
+    >
+      −15s
+    </button>
+    <button
+      type="button"
+      class="descanso-btn"
+      aria-label="Añadir 15 segundos al descanso"
+      (click)="ajustarDescanso(15)"
+    >
+      +15s
+    </button>
+    <button
+      type="button"
+      class="descanso-btn"
+      [attr.aria-label]="descansoPausadoEn() ? 'Reanudar' : 'Pausar'"
+      (click)="alternarPausa()"
+    >
       @if (descansoPausadoEn()) {
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 5l11 7-11 7z" />
+        </svg>
       } @else {
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
+        </svg>
       }
     </button>
-    <button type="button" class="descanso-saltar" aria-label="Saltar el descanso" (click)="saltarDescanso()">Saltar</button>
+    <button
+      type="button"
+      class="descanso-saltar"
+      aria-label="Saltar el descanso"
+      (click)="saltarDescanso()"
+    >
+      Saltar
+    </button>
   </div>
 }
 
@@ -314,9 +444,11 @@
 @if (confirmarFin()) {
   <app-confirm-dialog
     title="¿Terminar el entreno?"
-    [message]="seriesHechas() < seriesTotales()
-      ? 'Quedan series sin marcar. Se guardará todo lo que hayas apuntado.'
-      : 'Se guardará el entreno y volverás a inicio.'"
+    [message]="
+      seriesHechas() < seriesTotales()
+        ? 'Quedan series sin marcar. Se guardará todo lo que hayas apuntado.'
+        : 'Se guardará el entreno y volverás a inicio.'
+    "
     confirmText="Terminar y guardar"
     cancelText="Seguir entrenando"
     [danger]="false"
@@ -326,16 +458,20 @@
 }
 
 @if (calentamientoAbierto()) {
-  <app-hoja-inferior titulo="Antes de empezar" cerrarTexto="Empezar" (cerrada)="cerrarCalentamiento()">
+  <app-hoja-inferior
+    titulo="Antes de empezar"
+    cerrarTexto="Empezar"
+    (cerrada)="cerrarCalentamiento()"
+  >
     @if (videoCalentamiento(); as video) {
-        <div class="ficha-video">
-          <iframe
-            [src]="video"
-            title="Calentamiento de la rutina"
-            loading="lazy"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen
+      <div class="ficha-video">
+        <iframe
+          [src]="video"
+          title="Calentamiento de la rutina"
+          loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
         ></iframe>
       </div>
     }

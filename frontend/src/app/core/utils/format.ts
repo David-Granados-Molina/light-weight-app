@@ -4,6 +4,18 @@ export function formatNumber(value: number): string {
   return value.toLocaleString('es-ES', { maximumFractionDigits: 1 });
 }
 
+/**
+ * La cifra de un campo de serie: "60", "62,5", "1,25".
+ *
+ * Sin ceros decimales de relleno. Un peso de 60 kg se escribe "60" aunque el
+ * campo admita decimales, porque en el gimnasio se lee de un vistazo y "60,00"
+ * son tres caracteres de ruido. Los decimales que se piden son los que puede
+ * tener el valor, no los que hay que enseñar siempre.
+ */
+export function cifra(valor: number, decimales: number): string {
+  return valor.toLocaleString('es-ES', { maximumFractionDigits: decimales });
+}
+
 /** "202,5 kg", con la coma y el espacio que se escriben en español. */
 function kilos(peso: number): string {
   return `${formatNumber(peso)} kg`;
@@ -35,10 +47,12 @@ export function formatSet(s: SetLike, inputType?: InputType): string {
     return h > 0 ? (m > 0 ? `${h}h ${m}min` : `${h}h`) : `${m}min`;
   }
   if (s.time !== null && s.time !== undefined) {
-    const weightPrefix = s.weight !== null && s.weight !== undefined && s.weight > 0 ? `${kilos(s.weight)}×` : '';
+    const weightPrefix =
+      s.weight !== null && s.weight !== undefined && s.weight > 0 ? `${kilos(s.weight)}×` : '';
     return `${weightPrefix}${s.time}s`;
   }
-  if (s.weight !== null && s.weight !== undefined && s.weight > 0) return `${kilos(s.weight)}×${s.reps ?? 0}`;
+  if (s.weight !== null && s.weight !== undefined && s.weight > 0)
+    return `${kilos(s.weight)}×${s.reps ?? 0}`;
   return `${s.reps ?? 0}`;
 }
 
@@ -74,7 +88,9 @@ const WEEKDAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export function relativeDayLabel(isoDate: string): string {
   const date = new Date(isoDate);
   const today = new Date();
-  const diffDays = Math.round((startOfDay(today).getTime() - startOfDay(date).getTime()) / 86_400_000);
+  const diffDays = Math.round(
+    (startOfDay(today).getTime() - startOfDay(date).getTime()) / 86_400_000,
+  );
 
   if (diffDays === 0) return 'Hoy';
   if (diffDays === 1) return 'Ayer';
@@ -87,7 +103,8 @@ export function dayPhrase(isoDate: string): string {
   const label = relativeDayLabel(isoDate);
   if (label === 'Hoy') return 'de hoy';
   if (label === 'Ayer') return 'de ayer';
-  if (WEEKDAY_SHORT.includes(label)) return `del ${WEEKDAY_LABELS[WEEKDAY_SHORT.indexOf(label)].toLowerCase()}`;
+  if (WEEKDAY_SHORT.includes(label))
+    return `del ${WEEKDAY_LABELS[WEEKDAY_SHORT.indexOf(label)].toLowerCase()}`;
   return `del ${label}`;
 }
 
@@ -100,7 +117,9 @@ export function todayLabel(): string {
 }
 
 export function shortDateLabel(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }).replace('.', '');
+  return new Date(isoDate)
+    .toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })
+    .replace('.', '');
 }
 
 function startOfDay(date: Date): Date {

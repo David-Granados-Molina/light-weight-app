@@ -1,4 +1,15 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, effect, input, model, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  model,
+  signal,
+} from '@angular/core';
+
+import { cifra } from '../../../core/utils/format';
 
 @Component({
   selector: 'app-number-wheel',
@@ -12,10 +23,21 @@ export class NumberWheel {
   readonly step = input(1);
   readonly decimals = input(0);
   readonly unit = input('');
+  /**
+   * El nombre con el que la rueda se anuncia. Por defecto es la unidad, que es
+   * lo que se ve bajo el valor. Se pasa aparte cuando el rótulo de la columna
+   * vive fuera de la rueda —la hoja de registro lo tiene en su cabecera— y la
+   * unidad no se enseña: sin esto la rueda se llamaría "Valor" y en una hoja de
+   * tres columnas no habría forma de saber en cuál se está escribiendo.
+   */
+  readonly label = input('');
   readonly compact = input(false, { transform: booleanAttribute });
   readonly value = model<number | null>(0);
 
   readonly displayValue = signal('');
+
+  /** Lo que se anuncia: el rótulo si se ha dado, si no la unidad. */
+  readonly nombre = computed(() => this.label() || this.unit() || 'valor');
   private focused = false;
 
   constructor() {
@@ -29,7 +51,7 @@ export class NumberWheel {
 
   formatValue(v: number | null): string {
     if (v === null) return '';
-    return v.toLocaleString('es-ES', { minimumFractionDigits: this.decimals(), maximumFractionDigits: this.decimals() });
+    return cifra(v, this.decimals());
   }
 
   onFocus(): void {
@@ -49,7 +71,8 @@ export class NumberWheel {
 
     const sepIndex = sanitized.search(/[.,]/);
     if (sepIndex !== -1) {
-      sanitized = sanitized.slice(0, sepIndex + 1) + sanitized.slice(sepIndex + 1).replace(/[.,]/g, '');
+      sanitized =
+        sanitized.slice(0, sepIndex + 1) + sanitized.slice(sepIndex + 1).replace(/[.,]/g, '');
     }
 
     // Forzar el valor del input directamente: si el saneado coincide con el signal

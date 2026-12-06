@@ -4,9 +4,18 @@
     class="wheel-step"
     (click)="decrement()"
     [disabled]="(value() ?? min()) <= min()"
-    [attr.aria-label]="'Disminuir ' + (unit() || 'valor')"
+    [attr.aria-label]="'Disminuir ' + nombre()"
   >
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
       <path d="M5 12h14" />
     </svg>
   </button>
@@ -16,7 +25,7 @@
       class="wheel-input lw-num"
       type="text"
       inputmode="decimal"
-      [attr.aria-label]="unit() || 'Valor'"
+      [attr.aria-label]="nombre()"
       [value]="displayValue()"
       (focus)="onFocus()"
       (input)="onInput($event)"
@@ -33,9 +42,18 @@
     class="wheel-step"
     (click)="increment()"
     [disabled]="(value() ?? min()) >= max()"
-    [attr.aria-label]="'Aumentar ' + (unit() || 'valor')"
+    [attr.aria-label]="'Aumentar ' + nombre()"
   >
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.4"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
       <path d="M5 12h14M12 5v14" />
     </svg>
   </button>

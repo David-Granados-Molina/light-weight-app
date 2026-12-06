@@ -1,10 +1,12 @@
 import { columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
 
+const MODOS = ['peso', 'reps', 'tiempo', 'emom', 'min'] as const;
+
 describe('columnasDe', () => {
   it('en peso pide peso y reps', () => {
     expect(columnasDe('peso')).toEqual([
-      { campo: 'weight', etiqueta: 'Peso (kg)', paso: 2.5, decimales: 1 },
-      { campo: 'reps', etiqueta: 'Reps', paso: 1, decimales: 0 },
+      { campo: 'weight', etiqueta: 'Peso (kg)', paso: 2.5, decimales: 1, max: 500 },
+      { campo: 'reps', etiqueta: 'Reps', paso: 1, decimales: 0, max: 200 },
     ]);
   });
 
@@ -15,25 +17,49 @@ describe('columnasDe', () => {
     expect(peso.etiqueta).toBe('Extra (kg)');
     expect(peso.etiqueta).not.toContain('Peso');
     expect(peso.paso).toBe(1.25);
-    expect(reps).toEqual({ campo: 'reps', etiqueta: 'Reps', paso: 1, decimales: 0 });
+    expect(reps).toEqual({ campo: 'reps', etiqueta: 'Reps', paso: 1, decimales: 0, max: 200 });
   });
 
   it('en tiempo pide peso y segundos', () => {
     expect(columnasDe('tiempo')).toEqual([
-      { campo: 'weight', etiqueta: 'Peso (kg)', paso: 1.25, decimales: 2 },
-      { campo: 'time', etiqueta: 'Segundos', paso: 5, decimales: 0 },
+      { campo: 'weight', etiqueta: 'Peso (kg)', paso: 1.25, decimales: 2, max: 500 },
+      { campo: 'time', etiqueta: 'Segundos', paso: 5, decimales: 0, max: 7200 },
     ]);
   });
 
   it('en emom pide minutos y reps', () => {
     expect(columnasDe('emom')).toEqual([
-      { campo: 'time', etiqueta: 'Minutos', paso: 1, decimales: 0 },
-      { campo: 'reps', etiqueta: 'Reps', paso: 1, decimales: 0 },
+      { campo: 'time', etiqueta: 'Minutos', paso: 1, decimales: 0, max: 180 },
+      { campo: 'reps', etiqueta: 'Reps', paso: 1, decimales: 0, max: 200 },
     ]);
   });
 
   it('en min pide solo minutos, de cinco en cinco', () => {
-    expect(columnasDe('min')).toEqual([{ campo: 'time', etiqueta: 'Minutos', paso: 5, decimales: 0 }]);
+    expect(columnasDe('min')).toEqual([
+      { campo: 'time', etiqueta: 'Minutos', paso: 5, decimales: 0, max: 600 },
+    ]);
+  });
+
+  it('el rótulo lleva la unidad cuando el nombre de la columna no la dice', () => {
+    for (const modo of MODOS) {
+      for (const columna of columnasDe(modo)) {
+        if (columna.campo === 'weight') expect(columna.etiqueta).toContain('(kg)');
+        else expect(columna.etiqueta).not.toContain('(');
+      }
+    }
+  });
+
+  it('todas las columnas tienen tope, que es lo que atenúa el "+" de la rueda', () => {
+    for (const modo of MODOS) {
+      for (const columna of columnasDe(modo)) {
+        expect(columna.max).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('el tope deja margen de sobra sobre lo que alguien levanta de verdad', () => {
+    const [peso] = columnasDe('peso');
+    expect(peso.max).toBeGreaterThanOrEqual(300);
   });
 });
 
