@@ -45,6 +45,10 @@ interface DraftSnapshot {
   indiceActual: number;
   notas: string | null;
   calentamiento: Calentamiento | null;
+  calentamientoVisto: boolean;
+  descansoFin: number | null;
+  descansoPausadoEn: number | null;
+  clientId: string | null;
 }
 
 /** Lo que la rutina manda hacer antes de empezar. */
@@ -54,6 +58,13 @@ export interface Calentamiento {
 }
 
 const STORAGE_KEY = 'lw_workout_draft';
+
+/** `randomUUID` necesita HTTPS o localhost; en un `http://` de red local no existe. */
+function nuevoClientId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const hex = (n: number) => Math.floor(Math.random() * 16 ** n).toString(16).padStart(n, '0');
+  return `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
+}
 
 /**
  * Mantiene el entreno que se está registrando para que no se pierda si el
@@ -103,6 +114,25 @@ export class WorkoutDraftStore {
   readonly calentamientoVisto = signal(false);
 
   /**
+   * Cuándo termina el descanso, en epoch, y desde cuándo está en pausa.
+   *
+   * Viven aquí y no en la pantalla porque el móvil se bloquea sobre todo
+   * durante el descanso —lo dejas en el banco y te sientas—, y al desbloquearlo
+   * la barra tiene que seguir donde estaba. Al ser un instante absoluto, el
+   * descanso sigue corriendo solo mientras la pantalla está apagada.
+   */
+  readonly descansoFin = signal<number | null>(null);
+  readonly descansoPausadoEn = signal<number | null>(null);
+
+  /**
+   * Identifica este entreno antes de que exista en el servidor. Si el POST de
+   * Terminar llega pero su respuesta se pierde, volver a darle manda el mismo
+   * clientId y el servidor devuelve el entreno que ya guardó, en vez de apuntar
+   * dos entrenos el mismo día.
+   */
+  readonly clientId = signal<string | null>(null);
+
+  /**
    * De quién es el borrador. Lo marca la sesión al entrar: si quien entra es
    * otra persona, el entreno a medias se descarta; si es la misma, se conserva
    * aunque por el camino se haya cerrado la sesión.
@@ -126,6 +156,10 @@ export class WorkoutDraftStore {
         indiceActual: this.indiceActual(),
         notas: this.notas(),
         calentamiento: this.calentamiento(),
+        calentamientoVisto: this.calentamientoVisto(),
+        descansoFin: this.descansoFin(),
+        descansoPausadoEn: this.descansoPausadoEn(),
+        clientId: this.clientId(),
       });
     });
   }
@@ -145,11 +179,15 @@ export class WorkoutDraftStore {
     this.notas.set(null);
     this.calentamiento.set(null);
     this.calentamientoVisto.set(false);
+    this.descansoFin.set(null);
+    this.descansoPausadoEn.set(null);
+    this.clientId.set(null);
   }
 
   /** Arranca el cronómetro, si no lo estaba ya: volver a entrar no lo reinicia. */
   comenzar(): void {
     if (!this.comenzadoEn()) this.comenzadoEn.set(new Date().toISOString());
+    if (!this.clientId()) this.clientId.set(nuevoClientId());
   }
 
   resetAll(): void {
@@ -172,6 +210,10 @@ export class WorkoutDraftStore {
       this.indiceActual.set(snapshot.indiceActual ?? 0);
       this.notas.set(snapshot.notas ?? null);
       this.calentamiento.set(snapshot.calentamiento ?? null);
+      this.calentamientoVisto.set(snapshot.calentamientoVisto ?? false);
+      this.descansoFin.set(snapshot.descansoFin ?? null);
+      this.descansoPausadoEn.set(snapshot.descansoPausadoEn ?? null);
+      this.clientId.set(snapshot.clientId ?? null);
     } catch {
       // localStorage no disponible o datos corruptos: se ignora y se parte de cero
     }

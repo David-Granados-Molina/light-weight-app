@@ -56,5 +56,10 @@ export interface SessionInput {
   /** Cuándo empezó y cuánto duró. Solo los manda el entreno guiado. */
   startedAt?: string | null;
   durationSec?: number | null;
+  /**
+   * Identifica el entreno antes de que exista en el servidor, para que volver a
+   * darle a Terminar tras un fallo de red no lo apunte dos veces.
+   */
+  clientId?: string | null;
   exercises: SessionExerciseInput[];
 }

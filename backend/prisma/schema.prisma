@@ -346,8 +346,15 @@ model WorkoutSession {
   /// medirlo no los tienen.
   startedAt   DateTime?
   durationSec Int?
+  /// Lo genera el movil al arrancar el borrador y viaja con el POST. Si la
+  /// respuesta se pierde por el camino y se vuelve a dar a Terminar, el
+  /// servidor reconoce el reintento y devuelve el entreno que ya guardo en vez
+  /// de apuntar el mismo dos veces.
+  clientId    String?
   createdAt   DateTime          @default(now())
   exercises   SessionExercise[]
+
+  @@unique([userId, clientId])
 }
 
 model SessionExercise {
@@ -364,6 +371,9 @@ model SessionExercise {
   // por defecto para el resto de entrenos.
   inputTypeOverride InputType?
   sets              SessionSet[]
+
+  @@index([exerciseId])
+  @@index([sessionId])
 }
 
 model SessionSet {
@@ -374,4 +384,6 @@ model SessionSet {
   weight            Float?
   reps              Int?
   time              Int?
+
+  @@index([sessionExerciseId])
 }
