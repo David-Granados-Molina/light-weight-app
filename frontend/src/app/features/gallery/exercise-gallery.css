@@ -382,3 +382,26 @@
   width: 100%;
   min-width: 0;
 }
+
+.gal-grid.is-busy {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.gal-more {
+  display: block;
+  margin: var(--s-4) auto;
+  padding: var(--s-2) var(--s-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.gal-more:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

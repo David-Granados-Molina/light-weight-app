@@ -40,21 +40,24 @@
     <div class="lw-error" role="alert">{{ borrarError() }}</div>
   }
 
-  @if (loading()) {
+  @if (loading() && !catalog().length) {
     <div class="gal-grid" aria-busy="true">
       @for (i of [1, 2, 3, 4, 5, 6]; track i) {
         <div class="lw-skel gal-skel"></div>
       }
     </div>
-  } @else if (loadError()) {
+  } @else if (loadError() && !catalog().length) {
     <div class="lw-error" role="alert">No se ha podido cargar el catálogo de ejercicios.</div>
   } @else {
-    <p class="gal-count lw-num">
-      {{ tarjetas().length }} {{ tarjetas().length === 1 ? 'ejercicio' : 'ejercicios' }} · {{ conImagen() }} con imagen ·
-      {{ mios() }} {{ mios() === 1 ? 'tuyo' : 'tuyos' }}
+    @if (loadError()) {
+      <div class="lw-error" role="alert">No se ha podido actualizar la lista.</div>
+    }
+
+    <p class="gal-count lw-num" aria-live="polite">
+      {{ total().toLocaleString('es-ES') }} {{ total() === 1 ? 'ejercicio' : 'ejercicios' }}
     </p>
 
-    <div class="gal-grid">
+    <div class="gal-grid" [class.is-busy]="loading()" [attr.aria-busy]="loading()">
       @for (t of tarjetas(); track t.exercise.id) {
         <article class="gal-card" [style.border-left-color]="categoryColor[t.exercise.category]" (click)="abrir(t)">
           <!-- La miniatura va fuera del botón de la tarjeta: un botón dentro de
@@ -123,6 +126,12 @@
         </div>
       }
     </div>
+
+    @if (quedanMas()) {
+      <button type="button" class="gal-more" [disabled]="trayendoMas()" (click)="traerMas()">
+        {{ trayendoMas() ? 'Cargando…' : 'Ver más (' + (total() - catalog().length) + ' restantes)' }}
+      </button>
+    }
 
     @if (conImagen()) {
       <p class="gal-attribution">Imágenes de ejercicios de wger.de, bajo licencia CC-BY-SA.</p>

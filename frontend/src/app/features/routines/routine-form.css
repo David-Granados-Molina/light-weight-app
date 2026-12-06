@@ -369,3 +369,12 @@
   max-width: 44ch;
   line-height: 1.6;
 }
+
+/* Entra al buscador del catálogo, que ocupa la pantalla entera. */
+.rf-anadir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  width: 100%;
+}

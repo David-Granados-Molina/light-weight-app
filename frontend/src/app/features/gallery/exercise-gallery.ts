@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
+import { Subject, Subscription, catchError, debounceTime, distinctUntilChanged, of, startWith, switchMap } from 'rxjs';
 import { DomSanitizer } from '@angular/platform-browser';
 import { AuthService } from '../../core/services/auth.service';
 import { ExerciseService } from '../../core/services/exercise.service';
 import {
+  BusquedaEjercicios,
   Category,
   Difficulty,
   Exercise,
@@ -20,6 +21,14 @@ import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-di
 import { ImageLightbox } from '../../shared/components/image-lightbox/image-lightbox';
 
 type Filtro = 'todos' | 'mios' | Category;
+
+const POR_PAGINA = 40;
+
+/** Cuánto se espera a que deje de teclear antes de preguntar al servidor. */
+const ESPERA_TECLEO = 250;
+
+/** Lo más que el servidor da de una vez; al recargar no se pide más que esto. */
+const TOPE_SERVIDOR = 500;
 
 interface Tarjeta {
   exercise: Exercise;
@@ -82,7 +91,10 @@ export class ExerciseGallery {
     return !!abierta && this.esMio(abierta.exercise);
   });
 
+  /** Solo la parte del catálogo que se está enseñando: el resto sigue en el servidor. */
   readonly catalog = signal<Exercise[]>([]);
+  readonly total = signal(0);
+  readonly trayendoMas = signal(false);
   readonly profiles = signal<ExerciseProfile[]>([]);
   readonly loading = signal(true);
   readonly loadError = signal(false);
@@ -99,27 +111,23 @@ export class ExerciseGallery {
 
   readonly tarjetas = computed<Tarjeta[]>(() => {
     const porEjercicio = new Map(this.profiles().map((p) => [p.exerciseId, p]));
-    const filtro = this.filtro();
-    const texto = this.busqueda().trim().toLowerCase();
 
-    return this.catalog()
-      .filter((e) => (filtro === 'todos' ? true : filtro === 'mios' ? this.esMio(e) : e.category === filtro))
-      .filter((e) => (texto ? e.name.toLowerCase().includes(texto) : true))
-      .map((exercise) => {
-        const profile = porEjercicio.get(exercise.id) ?? null;
-        return {
-          exercise,
-          profile,
-          imagen: profile?.imageData ?? profile?.imageUrl ?? exercise.imageUrl ?? null,
-        };
-      });
+    return this.catalog().map((exercise) => {
+      const profile = porEjercicio.get(exercise.id) ?? null;
+      return {
+        exercise,
+        profile,
+        imagen: profile?.imageData ?? profile?.imageUrl ?? exercise.imageUrl ?? null,
+      };
+    });
   });
 
-  readonly conImagen = computed(() => this.tarjetas().filter((t) => t.imagen).length);
+  /** Solo decide si hace falta la atribución: cuenta las imágenes que se están viendo. */
+  readonly conImagen = computed(() => this.tarjetas().some((t) => t.imagen));
 
-  readonly mios = computed(() => this.catalog().filter((e) => this.esMio(e)).length);
+  readonly quedanMas = computed(() => this.catalog().length < this.total());
 
-  /* --- Imagen ampliada ------------------------------------------------------- */
+    /* --- Imagen ampliada ------------------------------------------------------- */
 
   readonly lightbox = signal<{ src: string; alt: string } | null>(null);
 
@@ -189,6 +197,9 @@ export class ExerciseGallery {
 
   private readonly tecleado = new Subject<string>();
 
+  private readonly consultas = new Subject<number>();
+  private paginaEnCurso?: Subscription;
+
   readonly consultaImagen = signal('');
   readonly buscandoImagen = signal(false);
   readonly candidatos = signal<FreeExerciseImage[]>([]);
@@ -228,34 +239,87 @@ export class ExerciseGallery {
         this.sinCandidatos.set(lista !== null && lista.length === 0);
       });
 
-    this.cargar();
+    // Cada cambio de texto o de chip es una consulta al servidor. switchMap
+    // descarta la respuesta de la que ya no vale, y se cancela también la
+    // página que estuviera llegando: pegarla a una lista nueva la corrompería.
+    this.consultas
+      .pipe(
+        startWith(POR_PAGINA),
+        debounceTime(ESPERA_TECLEO),
+        switchMap((limite) => {
+          this.paginaEnCurso?.unsubscribe();
+          this.trayendoMas.set(false);
+          this.loading.set(true);
+          this.loadError.set(false);
+          return this.exerciseService.buscar(this.criterios(0, limite)).pipe(catchError(() => of(null)));
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((pagina) => {
+        this.loading.set(false);
+        if (!pagina) {
+          this.loadError.set(true);
+          return;
+        }
+        this.catalog.set(pagina.items);
+        this.total.set(pagina.total);
+      });
+
+    this.cargarFichas();
   }
 
-  private cargar(): void {
-    this.loading.set(true);
-    this.loadError.set(false);
-    this.exerciseService.getAll().subscribe({
-      next: (lista) => {
-        this.catalog.set(lista);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loadError.set(true);
-        this.loading.set(false);
-      },
-    });
+  private criterios(offset: number, limit: number = POR_PAGINA): BusquedaEjercicios {
+    const filtro = this.filtro();
+    return {
+      q: this.busqueda(),
+      category: filtro === 'gym' || filtro === 'calistenia' ? filtro : undefined,
+      soloMios: filtro === 'mios',
+      limit,
+      offset,
+    };
+  }
+
+  private cargarFichas(): void {
     this.exerciseService.getProfiles().subscribe({
       next: (lista) => this.profiles.set(lista),
       error: () => this.profiles.set([]),
     });
   }
 
+  /**
+   * Tras crear o cambiar un ejercicio se vuelve a pedir lo que ya se está
+   * viendo, en vez de colarlo a mano: el servidor ya sabe si encaja con el
+   * filtro y en qué sitio del orden va, y meterlo a ojo desplazaría las páginas
+   * que quedan por traer.
+   */
+  private recargar(): void {
+    const enPantalla = Math.max(this.catalog().length, POR_PAGINA);
+    this.consultas.next(Math.min(enPantalla, TOPE_SERVIDOR));
+  }
+
   selectFiltro(key: Filtro): void {
     this.filtro.set(key);
+    this.consultas.next(POR_PAGINA);
   }
 
   onBuscar(event: Event): void {
     this.busqueda.set((event.target as HTMLInputElement).value);
+    this.consultas.next(POR_PAGINA);
+  }
+
+  /** La siguiente página se añade a la lista; no la sustituye. */
+  traerMas(): void {
+    if (this.trayendoMas() || !this.quedanMas()) return;
+
+    this.trayendoMas.set(true);
+    this.paginaEnCurso = this.exerciseService.buscar(this.criterios(this.catalog().length)).subscribe({
+      next: (pagina) => {
+        this.catalog.update((previos) => [...previos, ...pagina.items]);
+        this.total.set(pagina.total);
+        this.trayendoMas.set(false);
+      },
+      error: () => this.trayendoMas.set(false),
+    });
   }
 
   /* --- Abrir y cerrar la ficha ---------------------------------------------- */
@@ -421,7 +485,7 @@ export class ExerciseGallery {
         })
         .subscribe({
           next: (exercise) => {
-            this.catalog.update((lista) => [...lista, exercise].sort((a, b) => a.name.localeCompare(b.name, 'es')));
+            this.recargar();
             this.guardarFicha(exercise.id);
           },
           error: (e) => {
@@ -448,10 +512,8 @@ export class ExerciseGallery {
           ...(this.quitandoDelCatalogo() ? { imageUrl: null, imageAuthor: null, imageLicense: null } : {}),
         })
         .subscribe({
-          next: (exercise) => {
-            this.catalog.update((lista) =>
-              lista.map((e) => (e.id === exercise.id ? exercise : e)).sort((a, b) => a.name.localeCompare(b.name, 'es')),
-            );
+          next: () => {
+            this.recargar();
             this.quitandoDelCatalogo.set(false);
             this.guardarFicha(abierta.exercise.id);
           },
@@ -522,6 +584,7 @@ export class ExerciseGallery {
     this.exerciseService.delete(exercise.id).subscribe({
       next: () => {
         this.catalog.update((lista) => lista.filter((e) => e.id !== exercise.id));
+        this.total.update((n) => Math.max(0, n - 1));
         this.profiles.update((lista) => lista.filter((p) => p.exerciseId !== exercise.id));
         this.borrarTarget.set(null);
       },

@@ -56,6 +56,7 @@ export interface BusquedaEjercicios {
   bodyPart?: string;
   equipment?: string;
   soloFavoritos?: boolean;
+  soloMios?: boolean;
   limit?: number;
   offset?: number;
 }

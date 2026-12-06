@@ -100,9 +100,9 @@
 }
 
 .bus-input:focus-visible {
-  outline: 2px solid var(--accent-line);
-  outline-offset: 1px;
-  border-color: var(--accent-line);
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+  border-color: var(--accent-text);
 }
 
 /* Safari pinta su propia equis en el type="search" y queda encima del texto. */
@@ -357,8 +357,26 @@
   color: var(--accent-ink);
 }
 
-.tarjeta-mas:hover {
+.tarjeta-mas:hover:not(:disabled) {
   filter: brightness(1.1);
+}
+
+/* Ya puesto: sin relleno y con borde, para que el tic se lea sin depender del color. */
+.tarjeta-mas:disabled {
+  border: 2px solid var(--accent-text);
+  background: transparent;
+  color: var(--accent-text);
+  cursor: default;
+}
+
+.bus-skel {
+  height: 72px;
+  border-radius: var(--r-md);
+}
+
+.bus-lista.is-busy {
+  opacity: 0.55;
+  transition: opacity 0.15s;
 }
 
 .bus-mas {

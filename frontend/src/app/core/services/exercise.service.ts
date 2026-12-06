@@ -40,6 +40,7 @@ export class ExerciseService {
     if (criterios.bodyPart) params['bodyPart'] = criterios.bodyPart;
     if (criterios.equipment) params['equipment'] = criterios.equipment;
     if (criterios.soloFavoritos) params['soloFavoritos'] = 'true';
+    if (criterios.soloMios) params['soloMios'] = 'true';
 
     return this.http.get<PaginaEjercicios>(this.baseUrl, { params });
   }

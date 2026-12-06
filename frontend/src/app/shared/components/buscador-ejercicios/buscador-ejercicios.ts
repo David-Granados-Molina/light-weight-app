@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime, startWith, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, map, merge, of, startWith, Subject, switchMap } from 'rxjs';
 import { ExerciseService } from '../../../core/services/exercise.service';
 import { BusquedaEjercicios, Category, Exercise, FiltrosCatalogo } from '../../../core/models/exercise.model';
 import { CATEGORY_LABEL } from '../../../core/models/labels';
@@ -49,6 +49,8 @@ export class BuscadorEjercicios {
   readonly cerrado = output<void>();
   /** Quiere dar de alta uno que no está. El padre abre su formulario. */
   readonly crearPedido = output<void>();
+  /** Quien lo abre dentro de un entreno no quiere el formulario de alta ahí en medio. */
+  readonly permiteCrear = input(true);
 
   private readonly dialogRef = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -64,6 +66,7 @@ export class BuscadorEjercicios {
   readonly cargando = signal(true);
   readonly trayendoMas = signal(false);
   readonly fallo = signal(false);
+  readonly anuncio = signal('');
 
   readonly filtros = signal<FiltrosCatalogo>({ bodyParts: [], equipment: [] });
   readonly favoritos = signal<Set<string>>(new Set());
@@ -72,7 +75,9 @@ export class BuscadorEjercicios {
   readonly equipoLabel = (valor: string) => enEspanol(EQUIPO, valor);
   readonly categoriaLabel = CATEGORY_LABEL;
 
-  private readonly consultas = new Subject<void>();
+  /** Cada consulta lleva su offset: 0 sustituye la lista, cualquier otro la continúa. */
+  private readonly consultas = new Subject<number>();
+  private readonly tecleo = new Subject<void>();
 
   /** Los elegidos se enseñan tal cual: ya los tiene el padre, no hay que pedirlos. */
   readonly listaVisible = computed(() => (this.fuente() === 'elegidos' ? this.yaElegidos() : this.items()));
@@ -80,7 +85,7 @@ export class BuscadorEjercicios {
   readonly idsElegidos = computed(() => new Set(this.yaElegidos().map((e) => e.id)));
 
   readonly quedanMas = computed(
-    () => this.fuente() !== 'elegidos' && this.items().length < this.total(),
+    () => this.fuente() !== 'elegidos' && !this.cargando() && this.items().length < this.total(),
   );
 
   /** El contador del buscador dice sobre cuántos se está buscando de verdad. */
@@ -94,28 +99,43 @@ export class BuscadorEjercicios {
   );
 
   constructor() {
-    this.consultas
+    // El debounce es solo para el texto: un chip es un toque y va directo. La
+    // página en vuelo muere con switchMap al cambiar de filtro, así que nunca
+    // se pega a una lista que ya no es la suya.
+    merge(this.consultas, this.tecleo.pipe(debounceTime(ESPERA_TECLEO), map(() => 0)))
       .pipe(
-        startWith(undefined),
-        debounceTime(ESPERA_TECLEO),
-        switchMap(() => {
-          this.cargando.set(true);
-          this.fallo.set(false);
-          return this.exercises.buscar(this.criterios(0));
+        startWith(0),
+        switchMap((offset) => {
+          if (offset === 0) {
+            this.cargando.set(true);
+            this.trayendoMas.set(false);
+            this.fallo.set(false);
+          } else {
+            this.trayendoMas.set(true);
+          }
+          return this.exercises.buscar(this.criterios(offset)).pipe(
+            map((pagina) => ({ offset, pagina })),
+            catchError(() => of({ offset, pagina: null })),
+          );
         }),
         takeUntilDestroyed(),
       )
-      .subscribe({
-        next: (pagina) => {
-          this.items.set(pagina.items);
-          this.total.set(pagina.total);
-          this.cargando.set(false);
-          this.recordarFavoritos(pagina.items);
-        },
-        error: () => {
-          this.cargando.set(false);
-          this.fallo.set(true);
-        },
+      .subscribe(({ offset, pagina }) => {
+        if (offset === 0) this.cargando.set(false);
+        this.trayendoMas.set(false);
+
+        if (!pagina) {
+          if (offset === 0) {
+            this.items.set([]);
+            this.total.set(0);
+            this.fallo.set(true);
+          }
+          return;
+        }
+
+        this.items.update((previos) => (offset === 0 ? pagina.items : [...previos, ...pagina.items]));
+        this.total.set(pagina.total);
+        this.recordarFavoritos(pagina.items);
       });
 
     this.exercises
@@ -152,27 +172,27 @@ export class BuscadorEjercicios {
 
   buscar(texto: string): void {
     this.texto.set(texto);
-    this.consultas.next();
+    this.tecleo.next();
   }
 
   elegirFuente(fuente: Fuente): void {
     this.fuente.set(fuente);
-    if (fuente !== 'elegidos') this.consultas.next();
+    if (fuente !== 'elegidos') this.consultas.next(0);
   }
 
   elegirParte(valor: string | null): void {
     this.parte.set(this.parte() === valor ? null : valor);
-    this.consultas.next();
+    this.consultas.next(0);
   }
 
   elegirCategoria(valor: Category | null): void {
     this.categoria.set(this.categoria() === valor ? null : valor);
-    this.consultas.next();
+    this.consultas.next(0);
   }
 
   elegirEquipo(valor: string | null): void {
     this.equipo.set(this.equipo() === valor ? null : valor);
-    this.consultas.next();
+    this.consultas.next(0);
   }
 
   limpiar(): void {
@@ -181,23 +201,19 @@ export class BuscadorEjercicios {
     this.parte.set(null);
     this.categoria.set(null);
     this.equipo.set(null);
-    this.consultas.next();
+    this.consultas.next(0);
   }
 
   /** La siguiente página se añade a la lista; no la sustituye. */
   traerMas(): void {
     if (this.trayendoMas() || !this.quedanMas()) return;
+    this.consultas.next(this.items().length);
+  }
 
-    this.trayendoMas.set(true);
-    this.exercises.buscar(this.criterios(this.items().length)).subscribe({
-      next: (pagina) => {
-        this.items.update((previos) => [...previos, ...pagina.items]);
-        this.total.set(pagina.total);
-        this.trayendoMas.set(false);
-        this.recordarFavoritos(pagina.items);
-      },
-      error: () => this.trayendoMas.set(false),
-    });
+  anadir(ejercicio: Exercise): void {
+    this.elegido.emit(ejercicio);
+    const n = this.yaElegidos().length + 1;
+    this.anuncio.set(`${ejercicio.name} añadido. ${n} ${n === 1 ? 'ejercicio' : 'ejercicios'} en el entreno.`);
   }
 
   esFavorito(ejercicio: Exercise): boolean {

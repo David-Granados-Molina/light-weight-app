@@ -1,11 +1,11 @@
-<dialog #dialog class="buscador" (cancel)="onCancelEvent($event)">
+<dialog #dialog class="buscador" aria-labelledby="bus-titulo" (cancel)="onCancelEvent($event)">
   <header class="bus-cabecera">
     <button type="button" class="bus-cerrar" aria-label="Cerrar" (click)="cerrar()">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
         <path d="M15 18l-6-6 6-6" />
       </svg>
     </button>
-    <h2 class="bus-titulo">Añadir ejercicio</h2>
+    <h2 id="bus-titulo" class="bus-titulo">Añadir ejercicio</h2>
     <button
       type="button"
       class="bus-vista"
@@ -52,40 +52,41 @@
        quita qué. -->
   <div class="bus-chips">
     <div class="bus-fila" role="group" aria-label="De dónde">
-      <button type="button" class="chip" [class.chip-on]="fuente() === 'favoritos'" (click)="elegirFuente('favoritos')">
+      <button type="button" class="chip" [class.chip-on]="fuente() === 'favoritos'" [attr.aria-pressed]="fuente() === 'favoritos'" (click)="elegirFuente('favoritos')">
         ★ Favoritos
       </button>
-      <button type="button" class="chip" [class.chip-on]="fuente() === 'elegidos'" (click)="elegirFuente('elegidos')">
+      <button type="button" class="chip" [class.chip-on]="fuente() === 'elegidos'" [attr.aria-pressed]="fuente() === 'elegidos'" (click)="elegirFuente('elegidos')">
         Elegidos ({{ yaElegidos().length }})
       </button>
-      <button type="button" class="chip" [class.chip-on]="fuente() === 'todo' && !parte()" (click)="elegirFuente('todo'); elegirParte(null)">
+      <button type="button" class="chip" [class.chip-on]="fuente() === 'todo' && !parte()" [attr.aria-pressed]="fuente() === 'todo' && !parte()" (click)="elegirFuente('todo'); elegirParte(null)">
         Todo
       </button>
       @for (opcion of filtros().bodyParts; track opcion.valor) {
-        <button type="button" class="chip" [class.chip-on]="parte() === opcion.valor" (click)="elegirFuente('todo'); elegirParte(opcion.valor)">
+        <button type="button" class="chip" [class.chip-on]="parte() === opcion.valor" [attr.aria-pressed]="parte() === opcion.valor" (click)="elegirFuente('todo'); elegirParte(opcion.valor)">
           {{ parteLabel(opcion.valor) }}
         </button>
       }
     </div>
 
     <div class="bus-fila" role="group" aria-label="Disciplina">
-      <button type="button" class="chip" [class.chip-on]="!categoria()" (click)="elegirCategoria(null)">Cualquier tipo</button>
-      <button type="button" class="chip" [class.chip-on]="categoria() === 'gym'" (click)="elegirCategoria('gym')">{{ categoriaLabel.gym }}</button>
-      <button type="button" class="chip" [class.chip-on]="categoria() === 'calistenia'" (click)="elegirCategoria('calistenia')">{{ categoriaLabel.calistenia }}</button>
+      <button type="button" class="chip" [class.chip-on]="!categoria()" [attr.aria-pressed]="!categoria()" (click)="elegirCategoria(null)">Cualquier tipo</button>
+      <button type="button" class="chip" [class.chip-on]="categoria() === 'gym'" [attr.aria-pressed]="categoria() === 'gym'" (click)="elegirCategoria('gym')">{{ categoriaLabel.gym }}</button>
+      <button type="button" class="chip" [class.chip-on]="categoria() === 'calistenia'" [attr.aria-pressed]="categoria() === 'calistenia'" (click)="elegirCategoria('calistenia')">{{ categoriaLabel.calistenia }}</button>
     </div>
 
     <div class="bus-fila" role="group" aria-label="Material">
-      <button type="button" class="chip" [class.chip-on]="!equipo()" (click)="elegirEquipo(null)">Cualquier equipo</button>
+      <button type="button" class="chip" [class.chip-on]="!equipo()" [attr.aria-pressed]="!equipo()" (click)="elegirEquipo(null)">Cualquier equipo</button>
       @for (opcion of filtros().equipment; track opcion.valor) {
-        <button type="button" class="chip" [class.chip-on]="equipo() === opcion.valor" (click)="elegirEquipo(opcion.valor)">
+        <button type="button" class="chip" [class.chip-on]="equipo() === opcion.valor" [attr.aria-pressed]="equipo() === opcion.valor" (click)="elegirEquipo(opcion.valor)">
           {{ equipoLabel(opcion.valor) }}
         </button>
       }
     </div>
   </div>
 
-  <div class="bus-lista" [class.bus-rejilla]="rejilla()">
+  <div class="bus-lista" [class.bus-rejilla]="rejilla()" [class.is-busy]="cargando() && !!items().length" [attr.aria-busy]="cargando()">
     <!-- La salida para lo que no está, donde se descubre que falta. -->
+    @if (permiteCrear()) {
     <button type="button" class="bus-crear" (click)="crearPedido.emit()">
       <span class="bus-crear-icono" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
@@ -97,13 +98,17 @@
         <small>Nombre y parte del cuerpo, y una foto o un vídeo si quieres</small>
       </span>
     </button>
+    }
 
-    @if (cargando()) {
-      <p class="bus-aviso">Buscando…</p>
+    @if (fuente() !== 'elegidos' && cargando() && !items().length) {
+      <p class="bus-aviso" role="status">Buscando…</p>
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+        <div class="lw-skel bus-skel" aria-hidden="true"></div>
+      }
     } @else if (fallo()) {
-      <p class="bus-aviso">No se ha podido buscar. Vuelve a intentarlo.</p>
+      <p class="bus-aviso" role="alert">No se ha podido buscar. Vuelve a intentarlo.</p>
     } @else if (!listaVisible().length) {
-      <p class="bus-aviso">
+      <p class="bus-aviso" role="status">
         @if (fuente() === 'favoritos') {
           Todavía no has marcado ningún favorito. Toca la estrella de un ejercicio para tenerlo siempre a mano.
         } @else if (fuente() === 'elegidos') {
@@ -148,12 +153,19 @@
         <button
           type="button"
           class="tarjeta-mas"
-          [attr.aria-label]="'Añadir ' + ejercicio.name + ' al entreno'"
-          (click)="elegido.emit(ejercicio)"
+          [disabled]="idsElegidos().has(ejercicio.id)"
+          [attr.aria-label]="idsElegidos().has(ejercicio.id) ? ejercicio.name + ', ya está en el entreno' : 'Añadir ' + ejercicio.name + ' al entreno'"
+          (click)="anadir(ejercicio)"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          @if (idsElegidos().has(ejercicio.id)) {
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+          } @else {
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          }
         </button>
       </article>
     }
@@ -164,4 +176,6 @@
       </button>
     }
   </div>
+
+  <p class="lw-sr-only" role="status">{{ anuncio() }}</p>
 </dialog>

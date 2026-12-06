@@ -39,7 +39,21 @@
 
         <div class="lw-field">
           <span class="lw-label">Añadir ejercicio</span>
-          <app-exercise-picker [catalog]="catalog()" [excludeIds]="exerciseIds()" (picked)="addExercise($event)" />
+          <button type="button" class="lw-btn-primary rf-anadir" (click)="buscadorAbierto.set(true)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Buscar en el catálogo
+          </button>
+
+          @if (buscadorAbierto()) {
+            <app-buscador-ejercicios
+              [yaElegidos]="exercisesElegidos()"
+              (elegido)="elegirDelBuscador($event)"
+              (crearPedido)="buscadorAbierto.set(false); startCreateExercise()"
+              (cerrado)="buscadorAbierto.set(false)"
+            />
+          }
 
           @if (!creatingExercise()) {
             <button type="button" class="rf-create-open" (click)="startCreateExercise()">

@@ -12,7 +12,7 @@ import { CATEGORY_COLOR, INPUT_TYPE_LABEL, TYPE_LABEL } from '../../core/models/
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { ExerciseLoader } from '../../shared/components/exercise-loader/exercise-loader';
 import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
-import { ExercisePicker } from '../../shared/components/exercise-picker/exercise-picker';
+import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { parseVideoUrl, VIDEO_PROVIDER_LABEL, videoEmbedUrl } from '../../core/utils/video';
 
 interface ExerciseRow {
@@ -36,7 +36,7 @@ const INPUT_TYPES: InputType[] = ['peso', 'reps', 'tiempo', 'min', 'emom'];
 
 @Component({
   selector: 'app-routine-form',
-  imports: [RouterLink, CdkDropList, CdkDrag, CdkDragHandle, ConfirmDialog, NumberWheel, ExerciseLoader, ExercisePicker, Dialog],
+  imports: [RouterLink, CdkDropList, CdkDrag, CdkDragHandle, ConfirmDialog, NumberWheel, ExerciseLoader, BuscadorEjercicios, Dialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './routine-form.html',
   styleUrl: './routine-form.css',
@@ -86,7 +86,8 @@ export class RoutineForm {
   readonly hasWarmup = computed(() => !!this.warmupDescription().trim() || !!this.warmupVideoUrl().trim());
 
   readonly exercises = signal<ExerciseRow[]>([]);
-  readonly catalog = signal<Exercise[]>([]);
+  /** El buscador a pantalla completa: el catálogo ya no cabe en una respuesta. */
+  readonly buscadorAbierto = signal(false);
   readonly saving = signal(false);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -150,6 +151,7 @@ export class RoutineForm {
   });
 
   readonly exerciseIds = computed(() => this.exercises().map((e) => e.exerciseId));
+  readonly exercisesElegidos = computed(() => this.exercises().map((e) => e.exercise));
 
   readonly canSave = computed(
     () =>
@@ -161,7 +163,6 @@ export class RoutineForm {
   );
 
   constructor() {
-    this.exerciseService.getAll().subscribe((list) => this.catalog.set(list));
 
     // Con `userId` en la ruta (/amigos/:userId/rutinas/...) el formulario opera
     // sobre la rutina de esa persona; sin él, sobre la de quien está dentro.
@@ -206,6 +207,12 @@ export class RoutineForm {
 
   onNameInput(event: Event): void {
     this.name.set((event.target as HTMLInputElement).value);
+  }
+
+  /** El buscador se queda abierto: en una rutina se añaden varios seguidos. */
+  elegirDelBuscador(exercise: Exercise): void {
+    if (this.exerciseIds().includes(exercise.id)) return;
+    this.addExercise(exercise);
   }
 
   addExercise(exercise: Exercise): void {
@@ -460,7 +467,6 @@ export class RoutineForm {
       })
       .subscribe({
         next: (exercise) => {
-          this.catalog.update((list) => [...list, exercise]);
           this.addExercise(exercise);
           this.creatingExercise.set(false);
           this.newExerciseName.set('');
