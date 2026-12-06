@@ -30,6 +30,18 @@
      ambos temas: no es un plano de la interfaz, es el papel del dibujo. */
   --avatar-canvas: #ffffff;
 
+  /* El cuerpo de la silueta muscular: el contorno y los músculos que este
+     entreno no toca. No es `--surface-hover`: la silueta se dibuja sobre una
+     superficie y tiene que separarse de ella, no confundirse. */
+  --silueta-inerte: #333a46;
+
+  /* Lo que el entreno toca pero aún no se ha hecho. Es el mismo verde de
+     `--color-positive` con la luz bajada: el tono dice "esto va contigo" y la
+     luz dice "todavía no". Dos colores distintos obligarían a mirar la leyenda
+     cada vez. Vive aquí y no en el componente porque lo gastan tres sitios —la
+     silueta, la leyenda y el carril de las barras— y tienen que coincidir. */
+  --verde-pendiente: oklch(from var(--color-positive) calc(l * 0.72) calc(c * 0.95) h);
+
   --line: rgb(255 255 255 / 7%);
   --line-strong: rgb(255 255 255 / 13%);
 
@@ -157,6 +169,7 @@
   --surface: #ffffff;
   --surface-raised: #f1f3f7;
   --surface-hover: #e7eaf0;
+  --silueta-inerte: #c3cad6;
   --scroll-thumb: #c6ccd6;
   --scroll-thumb-hover: #aeb6c2;
 

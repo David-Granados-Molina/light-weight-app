@@ -2,6 +2,7 @@ import { ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MapaMuscular } from './mapa-muscular';
+import { Region } from './siluetas';
 
 describe('MapaMuscular', () => {
   let fixture: ComponentFixture<MapaMuscular>;
@@ -12,54 +13,68 @@ describe('MapaMuscular', () => {
     ref = fixture.componentRef;
   });
 
-  /** Lo que se le cuenta a quien no ve la silueta: ahí se lee qué se encendió. */
-  function descripcion(musculos: string[], secundarios: string[] = []): string {
-    ref.setInput('musculos', musculos);
-    ref.setInput('secundarios', secundarios);
+  function pintar(trabajados: Region[], pendientes: Region[] = []): void {
+    ref.setInput('trabajados', trabajados);
+    ref.setInput('pendientes', pendientes);
     fixture.detectChanges();
-    return fixture.componentInstance.descripcion();
   }
 
-  it('entiende el catálogo en inglés', () => {
-    expect(descripcion(['lats'])).toContain('dorsales');
+  /** Cuántas formas hay de cada estado, sumando las dos vistas. */
+  function cuenta(estado: string): number {
+    return fixture.componentInstance
+      .vistas()
+      .flatMap((vista) => vista.formas)
+      .filter((forma) => forma.estado === estado).length;
+  }
+
+  it('dibuja el cuerpo de frente y de espalda', () => {
+    pintar([]);
+    expect(fixture.componentInstance.vistas().map((v) => v.id)).toEqual(['frente', 'espalda']);
+  });
+
+  it('sin músculos no enciende nada', () => {
+    pintar([]);
+    expect(cuenta('trabajado')).toBe(0);
+    expect(cuenta('pendiente')).toBe(0);
+    expect(fixture.componentInstance.descripcion()).toBe(
+      'Silueta humana de frente y de espalda, sin músculos resaltados.',
+    );
+  });
+
+  it('enciende lo trabajado y lo pendiente por separado', () => {
+    pintar(['pectorales'], ['triceps']);
+    expect(cuenta('trabajado')).toBeGreaterThan(0);
+    expect(cuenta('pendiente')).toBeGreaterThan(0);
   });
 
   /*
-   * El fallo que esto caza: las fichas propias de la galería guardan el músculo
-   * en español, y con la tabla solo en inglés la silueta salía en blanco justo
-   * en los ejercicios que uno se había montado.
+   * Un músculo a medias está en las dos listas. Mandar manda el verde vivo: en
+   * cuanto cae una serie deja de estar "por hacer", que es lo que dice la
+   * leyenda.
    */
-  it('entiende el mismo músculo escrito en español', () => {
-    expect(descripcion(['Dorsal'])).toContain('dorsales');
-    expect(descripcion(['Trapecio'])).toContain('trapecios');
-    expect(descripcion(['Bíceps'])).toContain('bíceps');
+  it('lo empezado se pinta de trabajado, no de pendiente', () => {
+    pintar(['pectorales'], ['pectorales']);
+    expect(cuenta('pendiente')).toBe(0);
+    expect(cuenta('trabajado')).toBeGreaterThan(0);
   });
 
-  it('entiende lo que se teclea y no está en el catálogo', () => {
-    expect(descripcion(['Core'])).toContain('abdominales');
-    expect(descripcion(['Espalda baja'])).toContain('zona lumbar');
-    expect(descripcion(['lower back'])).toContain('zona lumbar');
+  it('cuenta lo trabajado y lo que falta en la descripción', () => {
+    pintar(['pectorales'], ['triceps', 'pectorales']);
+    const texto = fixture.componentInstance.descripcion();
+    expect(texto).toContain('Ya trabajado: pecho.');
+    expect(texto).toContain('Por hacer: tríceps.');
   });
 
-  it('da igual cómo venga escrito de mayúsculas o con espacios', () => {
-    expect(descripcion(['  TRAPECIO '])).toContain('trapecios');
+  it('en miniatura no pone rótulos', () => {
+    ref.setInput('compacto', true);
+    pintar(['pectorales']);
+    expect(fixture.nativeElement.textContent.trim()).toBe('');
   });
 
-  it('separa los principales de los de apoyo', () => {
-    const texto = descripcion(['abs'], ['Trapecio']);
-    expect(texto).toContain('Músculos principales: abdominales.');
-    expect(texto).toContain('Músculos secundarios: trapecios.');
-  });
-
-  it('un músculo principal no se repite como secundario', () => {
-    const texto = descripcion(['abs'], ['Abdominales']);
-    expect(texto).toContain('Músculos principales: abdominales.');
-    expect(texto).not.toContain('secundarios');
-  });
-
-  it('lo que no conoce no enciende nada', () => {
-    expect(descripcion(['tentáculos'])).toBe(
-      'Silueta humana de frente y de espalda, sin músculos resaltados.',
-    );
+  it('con rótulos dice de qué lado es cada silueta', () => {
+    pintar(['pectorales']);
+    const texto = fixture.nativeElement.textContent;
+    expect(texto).toContain('Frente');
+    expect(texto).toContain('Espalda');
   });
 });

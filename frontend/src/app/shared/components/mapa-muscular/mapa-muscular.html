@@ -1,24 +1,23 @@
-<svg class="mapa" viewBox="0 0 200 192" role="img" [attr.aria-label]="descripcion()">
+<!-- La descripción va una vez en el envoltorio: con un `aria-label` en cada
+     silueta, quien escucha la pantalla oiría la lista de músculos dos veces,
+     una por la vista de frente y otra por la de espalda. -->
+<div
+  class="mapa"
+  [class.mapa-compacto]="compacto()"
+  [attr.role]="compacto() ? null : 'img'"
+  [attr.aria-label]="compacto() ? null : descripcion()"
+  [attr.aria-hidden]="compacto() ? 'true' : null"
+>
   @for (vista of vistas(); track vista.id) {
-    <g [attr.transform]="'translate(' + vista.x + ' 0)'">
-      <circle class="forma neutro" cx="50" cy="14" r="10" />
-      <rect class="forma neutro" x="46" y="22" width="8" height="8" />
-      <path class="forma neutro" [attr.d]="mano" />
-      <path class="forma neutro" [attr.d]="mano" transform="translate(100 0) scale(-1 1)" />
-      <path class="forma neutro" [attr.d]="pie" />
-      <path class="forma neutro" [attr.d]="pie" transform="translate(100 0) scale(-1 1)" />
-      @for (forma of vista.formas; track $index) {
-        <path [class]="'forma ' + forma.estado" [attr.d]="forma.d" />
-        <path
-          [class]="'forma ' + forma.estado"
-          [attr.d]="forma.d"
-          transform="translate(100 0) scale(-1 1)"
-        />
+    <figure class="mapa-vista">
+      <svg [attr.viewBox]="vista.viewBox" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        @for (forma of vista.formas; track $index) {
+          <path [attr.d]="forma.d" [attr.class]="'forma forma-' + forma.estado" />
+        }
+      </svg>
+      @if (!compacto()) {
+        <figcaption>{{ vista.rotulo }}</figcaption>
       }
-    </g>
+    </figure>
   }
-</svg>
-<div class="pies" aria-hidden="true">
-  <span>Frente</span>
-  <span>Espalda</span>
 </div>

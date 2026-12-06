@@ -68,30 +68,20 @@
           }
         </nav>
 
-        <!-- La silueta mira este ejercicio, no la sesión entera: a media serie
-             la duda es si esto va donde uno cree, y eso una silueta con los
-             seis músculos del día encendidos no lo contesta. -->
+        <!-- La miniatura es el botón: un icono genérico de cuerpo no dice nada
+             que no diga la silueta de verdad, y esta ya enseña de un vistazo
+             cuánto del entreno lleva color. -->
         <button
           type="button"
           class="ses-trabaja"
-          aria-label="Qué se trabaja en este ejercicio"
+          aria-label="Qué se trabaja en este entreno"
           (click)="musculosAbiertos.set(true)"
         >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="4.5" r="2.5" />
-            <path d="M6 10.5h12M12 9v12M8 21l1-7M16 21l-1-7" />
-          </svg>
-          Qué trabaja
+          <app-mapa-muscular
+            compacto
+            [trabajados]="musculosTrabajados()"
+            [pendientes]="musculosPendientes()"
+          />
         </button>
       </div>
     </div>
@@ -100,6 +90,29 @@
   @if (actual(); as ejercicio) {
     <article class="ficha">
       <div class="ficha-titulo">
+        @if (!previaAbierta() && (videoActual() || ejercicio.exercise.imageUrl)) {
+          <!-- Plegado, el dibujo no desaparece: se queda de miniatura pegado al
+               nombre, que es donde se busca "¡ah, este!" al cambiar de
+               ejercicio, y vuelve a lo grande tocando encima. -->
+          <button
+            type="button"
+            class="ficha-miniatura"
+            aria-label="Ver cómo se hace el ejercicio"
+            [attr.aria-expanded]="false"
+            (click)="alternarPrevia()"
+          >
+            <!-- Con vídeo, el triángulo y no la foto: la miniatura promete lo
+                 que sale al tocarla, y lo que sale es el vídeo. -->
+            @if (!videoActual() && ejercicio.exercise.imageUrl) {
+              <img [src]="ejercicio.exercise.imageUrl" alt="" loading="lazy" decoding="async" />
+            } @else {
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M9 7.5l9 4.5-9 4.5z" />
+              </svg>
+            }
+          </button>
+        }
+
         <div class="ficha-titulo-texto">
           <h2 class="ficha-nombre" #tituloEjercicio tabindex="-1">{{ ejercicio.exercise.name }}</h2>
           @if (ejercicio.exercise.nameEn) {
@@ -136,39 +149,34 @@
         </button>
       }
 
-      @if (videoActual() || ejercicio.exercise.imageUrl) {
+      @if (previaAbierta() && (videoActual() || ejercicio.exercise.imageUrl)) {
         <div class="ficha-medios">
-          @if (previaAbierta()) {
-            @if (videoActual(); as video) {
-              <div class="ficha-video">
-                <iframe
-                  [src]="video"
-                  title="Cómo se hace el ejercicio"
-                  loading="lazy"
-                  referrerpolicy="strict-origin-when-cross-origin"
-                  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                  allowfullscreen
-                ></iframe>
-              </div>
-            } @else {
-              <img
-                class="ficha-foto"
-                [src]="ejercicio.exercise.imageUrl"
-                alt=""
+          @if (videoActual(); as video) {
+            <div class="ficha-video">
+              <iframe
+                [src]="video"
+                title="Cómo se hace el ejercicio"
                 loading="lazy"
-                decoding="async"
-              />
-            }
+                referrerpolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              ></iframe>
+            </div>
+          } @else {
+            <img
+              class="ficha-foto"
+              [src]="ejercicio.exercise.imageUrl"
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
           }
 
-          <!-- Al quinto ejercicio el dibujo ya no se mira, y son 190 px entre
-               las series y el borde de la pantalla. Se pliega y se queda
-               plegado lo que dure el entreno. -->
           <button
             type="button"
             class="ficha-plegar"
-            [class.plegar-sobre]="previaAbierta()"
-            [attr.aria-expanded]="previaAbierta()"
+            aria-label="Minimizar el dibujo del ejercicio"
+            [attr.aria-expanded]="true"
             (click)="alternarPrevia()"
           >
             <svg
@@ -182,42 +190,75 @@
               stroke-linejoin="round"
               aria-hidden="true"
             >
-              <path [attr.d]="previaAbierta() ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'" />
+              <path d="M6 15l6-6 6 6" />
             </svg>
-            {{ previaAbierta() ? 'Minimizar' : 'Ver cómo se hace' }}
+            Minimizar
           </button>
         </div>
       }
 
-      <dl class="ficha-datos">
-        @if (ejercicio.exercise.target) {
-          <div class="dato">
-            <dt>Músculo</dt>
-            <dd>{{ musculoLabel(ejercicio.exercise.target) }}</dd>
-          </div>
-        }
-        @if (ejercicio.exercise.equipment) {
-          <div class="dato">
-            <dt>Material</dt>
-            <dd>{{ equipoLabel(ejercicio.exercise.equipment) }}</dd>
-          </div>
-        }
-        @if (plan(); as plan) {
-          <div class="dato">
-            <dt>Plan</dt>
-            <dd>{{ plan }}</dd>
-          </div>
-        }
-        @if (mejorTexto(); as mejor) {
-          <div class="dato">
-            <dt>Mejor</dt>
-            <dd>{{ mejor }}</dd>
-          </div>
-        }
-      </dl>
+      <div class="ficha-resumen">
+        <dl class="ficha-datos">
+          @if (plan(); as plan) {
+            <div class="dato">
+              <dt>Plan</dt>
+              <dd>{{ plan }}</dd>
+            </div>
+          }
+          @if (mejorTexto(); as mejor) {
+            <div class="dato">
+              <dt>Mejor</dt>
+              <dd>{{ mejor }}</dd>
+            </div>
+          }
+        </dl>
+
+        <!-- Músculo y material salen del listado de datos y pasan a chips: son
+             etiquetas de una palabra, y como "dato" con su rótulo encima
+             ocupaban dos renglones para decir "Pectoral". -->
+        <ul class="ficha-chips">
+          @for (musculo of musculosDelEjercicio(); track musculo) {
+            <li class="ficha-chip">{{ musculo }}</li>
+          }
+          @if (ejercicio.exercise.equipment) {
+            <li class="ficha-chip chip-material">
+              {{ equipoLabel(ejercicio.exercise.equipment) }}
+            </li>
+          }
+        </ul>
+      </div>
 
       @if (ultimaVezTexto(); as ultima) {
-        <p class="ficha-ultima"><span>Última vez</span> {{ ultima }}</p>
+        <section class="ficha-ultima" aria-labelledby="ultima-titulo">
+          <header class="ultima-cabecera">
+            <h3 class="ultima-rotulo" id="ultima-titulo">Última vez</h3>
+            <p class="ultima-fecha">{{ ultima }}</p>
+          </header>
+
+          <table class="ultima-tabla">
+            <caption class="lw-sr-only">
+              Lo que se hizo en este ejercicio la última vez
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col"><span class="lw-sr-only">Serie</span></th>
+                @for (columna of columnas(); track columna.campo) {
+                  <th scope="col">{{ columna.etiqueta }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (fila of ultimaVezFilas(); track fila.numero) {
+                <tr>
+                  <th scope="row">{{ fila.numero }}</th>
+                  @for (valor of fila.valores; track $index) {
+                    <td>{{ valor }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
       }
 
       @if (ejercicio.description) {
@@ -493,11 +534,35 @@
 }
 
 @if (musculosAbiertos()) {
-  <app-hoja-inferior titulo="Qué se trabaja en este ejercicio" (cerrada)="cerrarMusculos()">
-    <app-mapa-muscular
-      [musculos]="musculosDelEjercicio()"
-      [secundarios]="secundariosDelEjercicio()"
-    />
+  <app-hoja-inferior titulo="Qué se trabaja en este entreno" (cerrada)="cerrarMusculos()">
+    <app-mapa-muscular [trabajados]="musculosTrabajados()" [pendientes]="musculosPendientes()" />
+
+    <p class="leyenda" aria-hidden="true">
+      <span class="leyenda-punto punto-trabajado"></span> Ya trabajado
+      <span class="leyenda-punto punto-pendiente"></span> Por hacer
+    </p>
+
+    @if (musculosSesion().length) {
+      <ul class="musculos-lista">
+        @for (musculo of musculosSesion(); track musculo.region) {
+          <li class="musculo">
+            <span class="musculo-nombre">{{ musculo.etiqueta }}</span>
+            <!-- La barra repite lo que dice la cifra de al lado, así que no se
+                 anuncia: quien escucha la pantalla ya oye "2 de 11". -->
+            <span class="musculo-barra" aria-hidden="true">
+              <span
+                class="musculo-hecho"
+                [style.width.%]="(musculo.hechas / musculo.totales) * 100"
+              ></span>
+            </span>
+            <span class="musculo-cuenta">
+              {{ musculo.hechas }}/{{ musculo.totales }}
+              <span class="lw-sr-only">series</span>
+            </span>
+          </li>
+        }
+      </ul>
+    }
   </app-hoja-inferior>
 }
 

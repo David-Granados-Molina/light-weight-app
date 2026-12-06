@@ -1,41 +1,68 @@
 :host {
   display: block;
-  width: 100%;
-  max-width: 360px;
-  margin-inline: auto;
 }
 
 .mapa {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+  align-items: end;
+}
+
+.mapa-vista {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  margin: 0;
+  min-width: 0;
+}
+
+.mapa-vista svg {
   display: block;
   width: 100%;
   height: auto;
 }
 
+.mapa-vista figcaption {
+  color: var(--text-muted);
+  font-size: var(--t-xs);
+}
+
+/* El filete del color del fondo separa un músculo del de al lado: sin él, dos
+   regiones encendidas a la vez se funden en una mancha sola. */
 .forma {
   stroke: var(--surface);
-  stroke-width: 0.8;
+  stroke-width: 1.6;
   stroke-linejoin: round;
   transition: fill var(--dur) var(--ease-out);
 }
 
-.neutro {
-  fill: var(--surface-hover);
+/* El contorno —cabeza, manos, pies— y todo músculo que este entreno no toca. */
+.forma-inerte {
+  fill: var(--silueta-inerte);
 }
 
-.principal {
-  fill: var(--color-accent);
+.forma-trabajado {
+  fill: var(--color-positive);
 }
 
-.secundario {
-  fill: var(--color-accent);
-  fill-opacity: 0.45;
+.forma-pendiente {
+  fill: var(--verde-pendiente);
 }
 
-.pies {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin-top: var(--s-1);
-  text-align: center;
-  font-size: var(--t-xs);
-  color: var(--text-muted);
+.mapa-compacto {
+  gap: 2px;
+}
+
+/* En miniatura el filete se come el dibujo: a 40 px de ancho, 1,6 unidades de
+   trazo tapan músculos enteros. */
+.mapa-compacto .forma {
+  stroke-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forma {
+    transition: none;
+  }
 }

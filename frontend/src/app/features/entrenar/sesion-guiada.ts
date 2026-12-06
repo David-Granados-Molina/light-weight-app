@@ -33,6 +33,8 @@ import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { HojaInferior } from '../../shared/components/hoja-inferior/hoja-inferior';
 import { MapaMuscular } from '../../shared/components/mapa-muscular/mapa-muscular';
+import { aRegiones, ETIQUETA } from '../../shared/components/mapa-muscular/musculos';
+import { Region } from '../../shared/components/mapa-muscular/siluetas';
 import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
 import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
 import { Deslizable } from './deslizable';
@@ -41,6 +43,20 @@ interface UltimaVez {
   date: string;
   sets: SessionSet[];
   inputTypeOverride: InputType | null;
+}
+
+/** Un músculo del entreno y las series que le tocan. */
+interface MusculoSesion {
+  region: Region;
+  etiqueta: string;
+  hechas: number;
+  totales: number;
+}
+
+/** Una serie del último día, ya escrita, columna por columna. */
+interface FilaUltima {
+  numero: number;
+  valores: string[];
 }
 
 /** Lo que se descansa cuando ni la rutina ni nadie dice otra cosa. */
@@ -164,18 +180,39 @@ export class SesionGuiada {
     return planDe(ejercicio.targetSets, ejercicio.targetRepsMin, ejercicio.targetRepsMax);
   });
 
-  /*
-   * Solo la fecha. Los pesos y las reps de aquel día ya están en la casilla
-   * fantasma de cada serie, en su columna y encima de la rueda donde se compara
-   * de un vistazo; repetirlos aquí seguidos era la misma lista dos veces, y en
-   * un móvil ocupaba dos renglones.
-   */
+  /** La fecha de aquel día, que encabeza el bloque. */
   readonly ultimaVezTexto = computed(() => {
     const ejercicio = this.actual();
     const previa = ejercicio ? this.ultimaVez()[ejercicio.exercise.id] : null;
     if (!ejercicio || !previa?.sets.length) return null;
 
     return relativeDayLabel(previa.date);
+  });
+
+  /**
+   * El último registro de este ejercicio, serie a serie.
+   *
+   * En las mismas columnas que la hoja de hoy y en el mismo orden: así se ve de
+   * un vistazo si aquel día se subió peso en la tercera o se cayó de reps en la
+   * última. Una línea corrida de "57,5 kg×10 · 57,5 kg×10 · 60 kg×8" dice lo
+   * mismo y no se lee: hay que contar separadores para saber de qué serie habla
+   * cada número.
+   */
+  readonly ultimaVezFilas = computed<FilaUltima[]>(() => {
+    const ejercicio = this.actual();
+    const previa = ejercicio ? this.ultimaVez()[ejercicio.exercise.id] : null;
+    if (!previa?.sets.length) return [];
+
+    const columnas = this.columnas();
+    return previa.sets.map((serie, i) => ({
+      numero: i + 1,
+      valores: columnas.map((columna) => {
+        const valor = serie[columna.campo];
+        return valor === null || valor === undefined
+          ? '–'
+          : formatearValor(valor, columna.decimales);
+      }),
+    }));
   });
 
   readonly mejorTexto = computed(() => {
@@ -189,24 +226,54 @@ export class SesionGuiada {
     return record.reps ? `${record.reps} reps` : null;
   });
 
-  /**
-   * Lo que trabaja el ejercicio que esta en pantalla, no el entreno entero.
-   *
-   * Antes la silueta resumía toda la sesión. Pero a media serie la pregunta no
-   * es qué se trabaja hoy —eso se eligió al montar la rutina— sino si esto que
-   * estoy haciendo va donde creo que va; y una silueta con los seis músculos
-   * del dia encendidos no contesta a eso.
-   */
+  /** Los músculos de este ejercicio, para los chips de la ficha. */
   readonly musculosDelEjercicio = computed(() => {
-    const objetivo = this.actual()?.exercise.target;
-    return objetivo ? [objetivo] : [];
+    const ejercicio = this.actual();
+    if (!ejercicio) return [];
+    return [...this.regionesDe(ejercicio)].map((region) => ETIQUETA[region]);
   });
 
-  readonly secundariosDelEjercicio = computed(() => {
-    const principales = new Set(this.musculosDelEjercicio());
-    const todos = this.actual()?.exercise.secondaryMuscles ?? [];
-    return [...new Set(todos)].filter((m) => !principales.has(m));
+  /**
+   * Qué músculos toca el entreno y cuántas series le quedan a cada uno.
+   *
+   * Cuenta series y no ejercicios: tres series de press y una de aperturas no
+   * son "dos ejercicios de pecho", son cuatro series, y es lo que se nota al
+   * día siguiente. Un músculo secundario suma igual que uno principal porque
+   * la lista contesta a qué se está trabajando hoy, no a cuánto.
+   */
+  readonly musculosSesion = computed<MusculoSesion[]>(() => {
+    const cuenta = new Map<Region, { hechas: number; totales: number }>();
+
+    for (const ejercicio of this.ejercicios()) {
+      const hechas = ejercicio.sets.filter((serie) => serie.hecha).length;
+      const totales = ejercicio.sets.length;
+      for (const region of this.regionesDe(ejercicio)) {
+        const previo = cuenta.get(region) ?? { hechas: 0, totales: 0 };
+        cuenta.set(region, { hechas: previo.hechas + hechas, totales: previo.totales + totales });
+      }
+    }
+
+    return [...cuenta]
+      .map(([region, suma]) => ({ region, etiqueta: ETIQUETA[region], ...suma }))
+      .sort((a, b) => b.totales - a.totales || a.etiqueta.localeCompare(b.etiqueta, 'es'));
   });
+
+  /** Verde vivo: en cuanto cae una serie, el músculo deja de estar pendiente. */
+  readonly musculosTrabajados = computed(() =>
+    this.musculosSesion()
+      .filter((musculo) => musculo.hechas > 0)
+      .map((musculo) => musculo.region),
+  );
+
+  readonly musculosPendientes = computed(() =>
+    this.musculosSesion()
+      .filter((musculo) => musculo.hechas < musculo.totales)
+      .map((musculo) => musculo.region),
+  );
+
+  private regionesDe(ejercicio: AddedExercise): Set<Region> {
+    return aRegiones([ejercicio.exercise.target, ...(ejercicio.exercise.secondaryMuscles ?? [])]);
+  }
 
   readonly calentamiento = this.draft.calentamiento;
 
