@@ -43,7 +43,7 @@ import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-di
 import { DatePickerPopover } from '../../shared/components/date-picker-popover/date-picker-popover';
 import { HojaInferior } from '../../shared/components/hoja-inferior/hoja-inferior';
 import { MapaMuscular } from '../../shared/components/mapa-muscular/mapa-muscular';
-import { aRegiones, clasificar, ETIQUETA } from '../../shared/components/mapa-muscular/musculos';
+import { clasificar, ETIQUETA } from '../../shared/components/mapa-muscular/musculos';
 import { Region } from '../../shared/components/mapa-muscular/siluetas';
 import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
 import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
@@ -279,13 +279,6 @@ export class SesionGuiada {
     return record.reps ? `${record.reps} reps` : null;
   });
 
-  /** Los músculos de este ejercicio, para los chips de la ficha. */
-  readonly musculosDelEjercicio = computed(() => {
-    const ejercicio = this.actual();
-    if (!ejercicio) return [];
-    return [...this.regionesDe(ejercicio)].map((region) => ETIQUETA[region]);
-  });
-
   /**
    * Qué músculos toca el ejercicio que se está haciendo, y cuántas series le
    * quedan a cada uno.
@@ -343,11 +336,6 @@ export class SesionGuiada {
       .filter((musculo) => !musculo.principal && musculo.region)
       .map((musculo) => musculo.region as Region),
   );
-
-  private regionesDe(ejercicio: AddedExercise): Set<Region> {
-    const { target, primaryMuscles, secondaryMuscles } = ejercicio.exercise;
-    return aRegiones([target, ...(primaryMuscles ?? []), ...(secondaryMuscles ?? [])]);
-  }
 
   /**
    * Sin `target` ni `primaryMuscles` no se queda todo en secundario.

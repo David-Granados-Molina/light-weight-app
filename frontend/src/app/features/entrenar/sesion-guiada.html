@@ -252,13 +252,11 @@
           }
         </dl>
 
-        <!-- Músculo y material salen del listado de datos y pasan a chips: son
-             etiquetas de una palabra, y como "dato" con su rótulo encima
-             ocupaban dos renglones para decir "Pectoral". -->
+        <!-- El material sale del listado de datos y pasa a chip: es una
+             etiqueta de una palabra, y como "dato" con su rótulo encima
+             ocupaba dos renglones para decir "Barra". Los músculos ya no están
+             aquí: los dice la silueta, que además señala dónde caen. -->
         <ul class="ficha-chips">
-          @for (musculo of musculosDelEjercicio(); track musculo) {
-            <li class="ficha-chip">{{ musculo }}</li>
-          }
           @if (ejercicio.exercise.equipment) {
             <li class="ficha-chip chip-material">
               {{ equipoLabel(ejercicio.exercise.equipment) }}
