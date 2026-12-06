@@ -29,7 +29,40 @@
   border-bottom: 1px solid var(--line);
 }
 
-.ses-salir,
+/* El calendario cuelga del botón, así que el ancla tiene que ser esta. */
+.ses-dia {
+  position: relative;
+  flex: none;
+}
+
+.ses-dia-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--t-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ses-dia-btn:hover {
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+
+/* Un entreno que no es de hoy se guarda con otra fecha: eso no puede pasar
+   desapercibido justo antes de darle a Terminar. */
+.ses-dia-btn.dia-movido {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
 .ses-terminar {
   display: inline-flex;
   align-items: center;
@@ -40,17 +73,13 @@
   cursor: pointer;
 }
 
-.ses-salir {
-  padding: var(--s-2) var(--s-2) var(--s-2) 0;
-  color: var(--text-secondary);
-  font-size: var(--t-sm);
-}
-
-.ses-salir:hover {
-  color: var(--text);
-}
-
 .ses-terminar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-full);
   background: var(--accent-solid);
@@ -93,6 +122,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+}
+
+/* Un rótulo del tamaño de la letra pequeña: la barra sin nombre se confunde
+   con una raya de adorno, y con nombre a tamaño normal pesa más que lo que
+   mide. */
+.ses-progreso-rotulo {
+  margin: 0 0 var(--s-1);
+  color: var(--text-muted);
+  font-size: var(--t-xs);
+  letter-spacing: 0.02em;
+  text-align: center;
 }
 
 .ses-progreso {
@@ -267,9 +307,13 @@
   background: var(--surface);
 }
 
-.ficha-miniatura svg {
+.miniatura-play {
   width: 22px;
   height: 22px;
+}
+
+.ficha-miniatura {
+  position: relative;
 }
 
 .ficha-resumen {
@@ -360,6 +404,18 @@
 .menu-ficha-borrar,
 .menu-ficha-borrar svg {
   color: var(--color-negative);
+}
+
+.ficha-descripcion {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.ficha-descripcion-rotulo {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+  font-weight: 650;
 }
 
 /* --- El historial del ejercicio ------------------------------------------- */
@@ -508,23 +564,49 @@
   object-fit: contain;
 }
 
-.ficha-plegar {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-1);
-  padding: var(--s-1) var(--s-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-full);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--t-xs);
+/* Pastilla oscura fija, no un color del tema: el icono se posa sobre fotos de
+   fondo blanco y sobre vídeos en negro, y tiene que leerse en las dos. */
+.ficha-plegar,
+.ficha-desplegar {
+  position: absolute;
+  right: var(--s-2);
+  bottom: var(--s-2);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: rgb(10 12 16 / 68%);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
   cursor: pointer;
 }
 
+.ficha-plegar svg,
+.ficha-desplegar svg {
+  width: 16px;
+  height: 16px;
+}
+
 .ficha-plegar:hover {
-  border-color: var(--accent-line);
-  color: var(--text);
+  background: rgb(10 12 16 / 86%);
+}
+
+/* En la miniatura el mismo distintivo, a su escala: el cuadro mide 46px y una
+   pastilla de 30 se lo comería entero. */
+.ficha-desplegar {
+  right: 2px;
+  bottom: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+}
+
+.ficha-desplegar svg {
+  width: 11px;
+  height: 11px;
 }
 
 .ficha-datos {
@@ -754,23 +836,7 @@
  * referencia, no dato que se esté escribiendo.
  */
 .campo {
-  display: grid;
-  gap: 2px;
   min-width: 0;
-}
-
-.campo-fantasma {
-  text-align: center;
-  font-size: var(--t-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  line-height: 1.2;
-}
-
-/* Sin histórico se pinta un guion, no un hueco: la fila tiene que medir lo
-   mismo con dato y sin él, o la hoja da saltos al cambiar de ejercicio. */
-.fantasma-vacio {
-  color: var(--line-strong);
 }
 
 button.col-check {
@@ -926,7 +992,10 @@ button.col-check.check-hecha {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: var(--s-4) var(--gutter);
+  /* El botón central de la barra de pestañas sobresale 22px por encima de
+     ella: sin este hueco abajo, el descanso le pasaba por encima y lo cortaba
+     por la mitad. */
+  padding: var(--s-4) var(--gutter) calc(var(--s-4) + 22px);
   background: color-mix(in srgb, var(--chrome) 88%, transparent);
   backdrop-filter: blur(16px) saturate(140%);
   border-top: 1px solid var(--line-strong);
@@ -966,9 +1035,10 @@ button.col-check.check-hecha {
     max-width: 420px;
   }
 
+  /* En pantalla ancha no hay barra de pestañas ni botón central que esquivar. */
   .descanso {
     bottom: 0;
-    padding-bottom: calc(var(--s-3) + var(--safe-b));
+    padding-bottom: calc(var(--s-4) + var(--safe-b));
   }
 }
 

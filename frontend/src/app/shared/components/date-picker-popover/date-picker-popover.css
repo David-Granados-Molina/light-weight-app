@@ -25,6 +25,12 @@
   animation: popover-in var(--dur) var(--ease-out);
 }
 
+/* Anclado a la izquierda, se despliega hacia la derecha. */
+.popover-derecha {
+  right: auto;
+  left: 0;
+}
+
 @keyframes popover-in {
   from {
     opacity: 0;

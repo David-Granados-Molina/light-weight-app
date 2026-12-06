@@ -38,6 +38,7 @@ import { enEspanol, EQUIPO, MUSCULO } from '../../core/models/catalogo-labels';
 import { videoEmbedUrl } from '../../core/utils/video';
 import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { DatePickerPopover } from '../../shared/components/date-picker-popover/date-picker-popover';
 import { HojaInferior } from '../../shared/components/hoja-inferior/hoja-inferior';
 import { MapaMuscular } from '../../shared/components/mapa-muscular/mapa-muscular';
 import { aRegiones, ETIQUETA } from '../../shared/components/mapa-muscular/musculos';
@@ -82,7 +83,15 @@ const DESCANSO_POR_DEFECTO = 90;
  */
 @Component({
   selector: 'app-sesion-guiada',
-  imports: [BuscadorEjercicios, ConfirmDialog, Deslizable, HojaInferior, MapaMuscular, NumberWheel],
+  imports: [
+    BuscadorEjercicios,
+    ConfirmDialog,
+    DatePickerPopover,
+    Deslizable,
+    HojaInferior,
+    MapaMuscular,
+    NumberWheel,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sesion-guiada.html',
   styleUrl: './sesion-guiada.css',
@@ -132,6 +141,24 @@ export class SesionGuiada {
   readonly previaAbierta = signal(true);
   readonly confirmarFin = signal(false);
   readonly confirmarSalir = signal(false);
+  readonly calendarioAbierto = signal(false);
+
+  readonly hoyIso = new Date().toLocaleDateString('sv-SE');
+
+  /** Con qué fecha se guardará el entreno: por defecto, la de hoy. */
+  readonly fechaSesion = computed(() => this.draft.selectedDate() ?? this.hoyIso);
+
+  readonly fechaLabel = computed(() => {
+    const iso = this.fechaSesion();
+    if (iso === this.hoyIso) return 'Hoy';
+
+    const texto = new Date(`${iso}T00:00:00`).toLocaleDateString('es-ES', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  });
   readonly guardando = signal(false);
 
   /** Qué fila tiene abierto su menú de opciones, si alguna. */
@@ -453,24 +480,6 @@ export class SesionGuiada {
         i === indiceSerie ? { ...serie, [columna.campo]: valor ?? undefined } : serie,
       ),
     );
-  }
-
-  /**
-   * Lo que se hizo en esa misma serie el último día, para enseñarlo encima de
-   * la rueda.
-   *
-   * Es la casilla fantasma de la hoja de registro: comparar deja de depender de
-   * la memoria porque la serie de hoy y la del otro día ocupan el mismo sitio.
-   * Sin dato se devuelve `null` y la plantilla pinta un guion, para que la fila
-   * no cambie de altura entre un ejercicio con histórico y otro sin él.
-   */
-  fantasma(indiceSerie: number, columna: Columna): string | null {
-    const ejercicio = this.actual();
-    const previa = ejercicio ? this.ultimaVez()[ejercicio.exercise.id] : null;
-    const serie = previa?.sets[indiceSerie];
-    const valor = serie?.[columna.campo];
-
-    return valor === null || valor === undefined ? null : formatearValor(valor, columna.decimales);
   }
 
   /**
@@ -817,6 +826,11 @@ export class SesionGuiada {
     this.router.navigate(['/inicio']);
   }
 
+  elegirDia(iso: string): void {
+    this.calendarioAbierto.set(false);
+    this.draft.selectedDate.set(iso);
+  }
+
   terminar(): void {
     this.confirmarFin.set(false);
 
@@ -827,6 +841,7 @@ export class SesionGuiada {
 
     const comenzadoEn = this.draft.comenzadoEn();
     const input: SessionInput = {
+      date: this.fechaSesion(),
       category: masFrecuente(ejercicios.map((e) => e.exercise.category)),
       type: masFrecuente(ejercicios.map((e) => e.exercise.type)),
       routineId: this.draft.selectedRoutineId(),

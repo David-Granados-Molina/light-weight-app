@@ -14,8 +14,16 @@ interface CalendarDay {
   categories: Category[];
 }
 
+/*
+ * El día tal y como lo vive quien mira el calendario, no en Greenwich.
+ *
+ * Con `toISOString` el 1 de diciembre a las 00:00 en Madrid es el 30 de
+ * noviembre en UTC, así que cada casilla devolvía la víspera: un entreno de hoy
+ * se guardaba con fecha de ayer. `sv-SE` es el formato local que ya sale como
+ * año-mes-día.
+ */
 function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return date.toLocaleDateString('sv-SE');
 }
 
 function startOfMonth(date: Date): Date {
@@ -43,6 +51,14 @@ export class DatePickerPopover {
 
   /** Día seleccionado, en formato ISO. */
   readonly selected = input<string | null>(null);
+
+  /**
+   * Hacia dónde se abre el panel desde su ancla.
+   *
+   * Mide 292px: colgado de un botón pegado al borde izquierdo de un móvil, el
+   * lado por defecto lo saca de la pantalla y solo asoma una tira.
+   */
+  readonly hacia = input<'izquierda' | 'derecha'>('izquierda');
 
   /** Se elige un día; el padre decide qué hacer con él. */
   readonly picked = output<string>();
