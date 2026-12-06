@@ -236,6 +236,13 @@ body {
   color: var(--text);
 }
 
+/* Con una hoja o un diálogo abierto, el fondo deja de desplazarse: si no,
+   salen dos barras a la vez y el dedo se lleva la de detrás en vez de la de la
+   hoja, que es la única que se quiere mover. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 body {
   font-family: var(--font);
   font-size: var(--t-body);

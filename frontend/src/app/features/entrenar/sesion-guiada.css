@@ -775,14 +775,10 @@
   display: grid;
   place-items: center;
   width: 110px;
-  font-size: var(--t-sm);
-  font-weight: 600;
 }
 
 .pista-borrar {
   right: 0;
-  /* Al 22% el rojo sobre su propia mezcla se queda en 4,47:1, justo por debajo
-     del mínimo para un texto de 13px. */
   background: color-mix(in srgb, var(--color-negative) 16%, transparent);
   color: var(--color-negative);
 }

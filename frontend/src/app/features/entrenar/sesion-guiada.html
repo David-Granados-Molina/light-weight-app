@@ -322,8 +322,35 @@
         @for (serie of ejercicio.sets; track $index; let i = $index) {
           <div class="serie-fila">
             <div class="serie-pista">
-              <span class="pista-accion pista-borrar" aria-hidden="true">Borrar</span>
-              <span class="pista-accion pista-copiar" aria-hidden="true">Copiar</span>
+              <span class="pista-accion pista-borrar" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />
+                </svg>
+              </span>
+              <span class="pista-accion pista-copiar" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+                </svg>
+              </span>
 
               <div
                 class="serie"

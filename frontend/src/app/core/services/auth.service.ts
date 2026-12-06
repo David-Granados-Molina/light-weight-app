@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../config/api.config';
 import { esTokenRechazado } from '../config/sesion.config';
 import { AuthResponse, AuthUser, MeResponse, RequestCodeResponse, UpdateProfileInput } from '../models/auth.model';
 import { WorkoutDraftStore } from './workout-draft.store';
+import { olvidarTodo } from './recurso';
 
 const TOKEN_KEY = 'lw_token';
 const USER_KEY = 'lw_user';
@@ -111,6 +112,7 @@ export class AuthService {
    */
   cerrarSesion(motivo: MotivoCierre): void {
     this.cancelarReintento();
+    olvidarTodo();
     this.borrar(TOKEN_KEY);
     this.borrar(USER_KEY);
     this.escribir(MOTIVO_KEY, motivo);
