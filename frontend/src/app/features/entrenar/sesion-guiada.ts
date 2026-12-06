@@ -25,6 +25,7 @@ import {
   WorkoutDraftStore,
 } from '../../core/services/workout-draft.store';
 import { RecordEjercicio, SessionService } from '../../core/services/session.service';
+import { Pitidos } from '../../core/services/pitidos';
 import { effectiveInputType, relativeDayLabel } from '../../core/utils/format';
 import { enEspanol, EQUIPO, MUSCULO } from '../../core/models/catalogo-labels';
 import { videoEmbedUrl } from '../../core/utils/video';
@@ -69,6 +70,7 @@ export class SesionGuiada {
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly pitidos = inject(Pitidos);
 
   readonly reloj = reloj;
   readonly formatearValor = formatearValor;
@@ -244,7 +246,27 @@ export class SesionGuiada {
 
       yaAvisado = true;
       this.avisoUrgente.set('Descanso terminado.');
+      this.pitidos.final();
       navigator.vibrate?.([120, 60, 120]);
+    });
+
+    /*
+     * Los tres últimos segundos se oyen antes de que se acaben: con el móvil
+     * en el banco, un aviso que llega justo al cero no da tiempo a colocarse.
+     * Se guarda el último segundo pitado porque el efecto se vuelve a correr
+     * por cualquier señal que lea, no solo por el tic del reloj.
+     */
+    let ultimoPitado: number | null = null;
+    effect(() => {
+      const quedan = this.descansoRestante();
+      if (quedan === null || this.descansoPausadoEn() !== null) {
+        ultimoPitado = null;
+        return;
+      }
+      if (quedan === ultimoPitado) return;
+
+      ultimoPitado = quedan;
+      if (quedan > 0 && quedan <= 3) this.pitidos.cuentaAtras();
     });
   }
 
@@ -332,6 +354,10 @@ export class SesionGuiada {
    * clara de que esa serie se acabó, y evita tener que darle a un botón aparte.
    */
   marcar(indiceSerie: number): void {
+    // El navegador solo deja sonar audio nacido de un gesto, y este es el gesto
+    // que arranca el descanso cuyos pitidos van a sonar.
+    this.pitidos.preparar();
+
     const estaba = this.actual()?.sets[indiceSerie]?.hecha ?? false;
     const campos = this.columnas().map((c) => c.campo);
 
