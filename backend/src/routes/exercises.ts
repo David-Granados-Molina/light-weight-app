@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { asyncHandler } from '../lib/async-handler';
 import { prisma } from '../lib/prisma';
 import { ejercicioVisible, puedeGestionar, visiblePara } from '../lib/exercise-scope';
+import { aRegiones, comunes, terminosDe } from '../lib/musculos';
 
 export const exercisesRouter = Router();
 
@@ -158,6 +159,80 @@ exercisesRouter.get('/filtros', asyncHandler(async (req, res) => {
       .sort((a, b) => b.total - a.total);
 
   res.json({ bodyParts: limpia(partes, 'bodyPart'), equipment: limpia(equipos, 'equipment') });
+}));
+
+/**
+ * GET /api/exercises/:id/parecidos -> otros ejercicios que trabajan lo mismo
+ *
+ * Para cuando la máquina está ocupada y hay que cambiar de ejercicio sin
+ * cambiar de entreno. Se resuelve en el servidor y no en el navegador porque
+ * son mil cuatrocientos ejercicios: traerlos todos para cruzar dos listas de
+ * músculos costaría más que la consulta entera.
+ *
+ * Qué cuenta como "lo mismo" no se puede comparar letra a letra, porque los
+ * datos vienen de dos sitios: los del catálogo traen `target` y `bodyPart` en
+ * inglés, y los que se crea uno en la galería traen los músculos escritos a
+ * mano y en español. Los dos se llevan al vocabulario de `lib/musculos` y se
+ * ordena por cuánto coincide.
+ */
+exercisesRouter.get('/:id/parecidos', asyncHandler(async (req, res) => {
+  const userId = req.userId!;
+  const origen = await ejercicioVisible(userId, req.params.id);
+  if (!origen) return res.status(404).json({ error: 'Ejercicio no encontrado' });
+
+  const principales = aRegiones([origen.target, ...origen.primaryMuscles]);
+  const secundarias = aRegiones(origen.secondaryMuscles);
+  const terminos = terminosDe(new Set([...principales, ...secundarias]));
+
+  const candidatos = await prisma.exercise.findMany({
+    where: {
+      AND: [
+        visiblePara(userId),
+        { id: { not: origen.id } },
+        {
+          OR: [
+            ...(terminos.length
+              ? [
+                  { target: { in: terminos, mode: 'insensitive' as const } },
+                  { primaryMuscles: { hasSome: terminos } },
+                  { secondaryMuscles: { hasSome: terminos } },
+                ]
+              : []),
+            ...(origen.bodyPart ? [{ bodyPart: origen.bodyPart }] : []),
+            ...(origen.muscleGroup ? [{ muscleGroup: origen.muscleGroup }] : []),
+          ],
+        },
+      ],
+    },
+    orderBy: { name: 'asc' },
+    take: 400,
+    include: { favorites: { where: { userId }, select: { userId: true } } },
+  });
+
+  // Primero lo que trabaja de lleno lo mismo, luego lo que lo roza como
+  // secundario, y al final lo que solo comparte la parte del cuerpo: es la
+  // pista más floja de las tres y está ahí para que la lista no salga vacía.
+  const puntos = (e: (typeof candidatos)[number]) => {
+    const suyas = aRegiones([e.target, ...e.primaryMuscles]);
+    const suyasFlojas = aRegiones(e.secondaryMuscles);
+    return (
+      comunes(principales, suyas) * 10 +
+      comunes(principales, suyasFlojas) * 4 +
+      comunes(secundarias, suyas) * 4 +
+      comunes(secundarias, suyasFlojas) +
+      (origen.bodyPart && e.bodyPart === origen.bodyPart ? 3 : 0) +
+      (origen.equipment && e.equipment === origen.equipment ? 1 : 0)
+    );
+  };
+
+  const ordenados = candidatos
+    .map((e) => ({ e, puntos: puntos(e) }))
+    .filter((c) => c.puntos > 0 || candidatos.length <= 20)
+    .sort((a, b) => b.puntos - a.puntos || a.e.name.localeCompare(b.e.name, 'es'))
+    .slice(0, 40)
+    .map(({ e: { favorites, ...ejercicio } }) => ({ ...ejercicio, favorito: favorites.length > 0 }));
+
+  res.json(ordenados);
 }));
 
 exercisesRouter.get('/:id', asyncHandler(async (req, res) => {

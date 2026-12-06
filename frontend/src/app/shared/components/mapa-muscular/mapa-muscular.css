@@ -44,11 +44,11 @@
 }
 
 .forma-trabajado {
-  fill: var(--color-positive);
+  fill: var(--accent-solid);
 }
 
 .forma-pendiente {
-  fill: var(--verde-pendiente);
+  fill: var(--acento-pendiente);
 }
 
 .mapa-compacto {

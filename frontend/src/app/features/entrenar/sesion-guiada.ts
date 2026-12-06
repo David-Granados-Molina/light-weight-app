@@ -25,8 +25,15 @@ import {
   WorkoutDraftStore,
 } from '../../core/services/workout-draft.store';
 import { RecordEjercicio, SessionService } from '../../core/services/session.service';
+import { ProgressService } from '../../core/services/progress.service';
+import { ProgressData, ProgressSession } from '../../core/models/progress.model';
 import { Pitidos } from '../../core/services/pitidos';
-import { effectiveInputType, relativeDayLabel } from '../../core/utils/format';
+import {
+  cifra,
+  effectiveInputType,
+  relativeDayLabel,
+  shortDateLabel,
+} from '../../core/utils/format';
 import { enEspanol, EQUIPO, MUSCULO } from '../../core/models/catalogo-labels';
 import { videoEmbedUrl } from '../../core/utils/video';
 import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
@@ -87,6 +94,7 @@ export class SesionGuiada {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pitidos = inject(Pitidos);
+  private readonly progressService = inject(ProgressService);
 
   readonly reloj = reloj;
   readonly formatearValor = formatearValor;
@@ -101,6 +109,14 @@ export class SesionGuiada {
   readonly buscadorAbierto = signal(false);
   readonly calentamientoAbierto = signal(false);
   readonly confirmarQuitar = signal(false);
+  readonly menuEjercicio = signal(false);
+  readonly confirmarSustituir = signal(false);
+  /** Con el buscador en modo recambio, el ejercicio al que se le busca sitio. */
+  readonly sustituyendo = signal<AddedExercise | null>(null);
+  readonly historialAbierto = signal(false);
+  readonly historial = signal<ProgressData | null>(null);
+  readonly cargandoHistorial = signal(false);
+  readonly falloHistorial = signal(false);
   readonly notaAbierta = signal(false);
   readonly musculosAbiertos = signal(false);
   /**
@@ -136,6 +152,7 @@ export class SesionGuiada {
 
   readonly descansoFin = this.draft.descansoFin;
   readonly descansoPausadoEn = this.draft.descansoPausadoEn;
+  private readonly descansoTotal = signal(DESCANSO_POR_DEFECTO);
 
   private readonly ultimaVez = signal<Record<string, UltimaVez | null>>({});
   private readonly records = signal<Record<string, RecordEjercicio>>({});
@@ -299,6 +316,19 @@ export class SesionGuiada {
   readonly yaElegidos = computed(() => this.ejercicios().map((e) => e.exercise));
 
   readonly descansoTerminado = computed(() => this.descansoRestante() === 0);
+
+  /**
+   * Cuánto queda, de cero a uno, para la línea que cruza la barra.
+   *
+   * Se guarda el total aparte porque los botones de ±15s mueven el final: sin
+   * un techo al que comparar, añadir tiempo encogería la línea en vez de
+   * alargarla.
+   */
+  readonly descansoFraccion = computed(() => {
+    const quedan = this.descansoRestante();
+    const total = this.descansoTotal();
+    return quedan === null || total <= 0 ? 0 : Math.min(1, quedan / total);
+  });
 
   private readonly tituloEjercicio = viewChild<ElementRef<HTMLElement>>('tituloEjercicio');
   private readonly numerosDeSerie = viewChildren<ElementRef<HTMLButtonElement>>('numSerie');
@@ -530,6 +560,7 @@ export class SesionGuiada {
   private arrancarDescanso(): void {
     const segundos = this.actual()?.restSeconds || DESCANSO_POR_DEFECTO;
     this.descansoPausadoEn.set(null);
+    this.descansoTotal.set(segundos);
     this.descansoFin.set(Date.now() + segundos * 1000);
   }
 
@@ -537,7 +568,9 @@ export class SesionGuiada {
     const fin = this.descansoFin();
     if (fin === null) return;
 
-    this.descansoFin.set(Math.max(Date.now(), fin + segundos * 1000));
+    const nuevo = Math.max(Date.now(), fin + segundos * 1000);
+    this.descansoTotal.update((total) => Math.max(total, Math.ceil((nuevo - Date.now()) / 1000)));
+    this.descansoFin.set(nuevo);
   }
 
   alternarPausa(): void {
@@ -596,6 +629,158 @@ export class SesionGuiada {
     this.ejercicios.update((lista) => [...lista, { exercise, sets: [{}] }]);
     this.indice.set(this.ejercicios().length - 1);
     this.traerHistorico([exercise.id]);
+  }
+
+  /**
+   * La línea de progreso del historial, dibujada a mano.
+   *
+   * Un `<path>` de treinta caracteres en vez de Chart.js: la librería pesa
+   * novecientos kilobytes y aquí solo hace falta ver si la línea sube. La
+   * pantalla de Progreso, que sí tiene ejes y tooltips, se la sigue quedando.
+   */
+  readonly lineaProgreso = computed(() => {
+    const puntos = this.historial()?.points ?? [];
+    if (puntos.length < 2) return null;
+
+    const valores = puntos.map((punto) => punto.value);
+    const minimo = Math.min(...valores);
+    const maximo = Math.max(...valores);
+    // Una línea plana se dibuja en el medio y no pegada al borde de arriba.
+    const rango = maximo - minimo || 1;
+    const ANCHO = 100;
+    const ALTO = 30;
+
+    const d = puntos
+      .map((punto, i) => {
+        const x = (i / (puntos.length - 1)) * ANCHO;
+        const y = ALTO - ((punto.value - minimo) / rango) * ALTO;
+        return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+
+    return { d, minimo, maximo };
+  });
+
+  /** Los días que se hizo este ejercicio, del más reciente al más antiguo. */
+  readonly diasDelHistorial = computed(() => {
+    const datos = this.historial();
+    if (!datos?.sessions?.length) return [];
+
+    return [...datos.sessions]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((sesion) => {
+        const cuando = relativeDayLabel(sesion.date);
+        const fecha = shortDateLabel(sesion.date);
+        return {
+          id: sesion.sessionId,
+          cuando,
+          // Un día viejo ya se nombra por su fecha: repetirla debajo en otro
+          // formato es la misma información dos veces.
+          fecha: fecha === cuando || cuando.includes('/') ? null : fecha,
+          detalle: resumirDia(sesion),
+        };
+      });
+  });
+
+  /* --- El menú del ejercicio ---------------------------------------------- */
+
+  /**
+   * Cambiar de ejercicio sin cambiar de entreno: la máquina está ocupada, el
+   * hombro se queja, da igual. Si ya hay series marcadas se pregunta antes,
+   * porque el recambio se las lleva por delante.
+   */
+  pedirSustituir(): void {
+    this.menuEjercicio.set(false);
+    const ejercicio = this.actual();
+    if (!ejercicio) return;
+
+    if (this.hechasDe(ejercicio) > 0) return this.confirmarSustituir.set(true);
+    this.sustituyendo.set(ejercicio);
+  }
+
+  empezarSustitucion(): void {
+    this.confirmarSustituir.set(false);
+    this.sustituyendo.set(this.actual());
+  }
+
+  cerrarSustitucion(): void {
+    this.sustituyendo.set(null);
+  }
+
+  /**
+   * El recambio hereda cuántas series tocaban y nada más.
+   *
+   * Los kilos no se traen: ochenta en press de banca no son ochenta en press
+   * inclinado, y arrastrarlos invita a darle a la casilla sin mirar. El plan de
+   * la rutina sí se queda —cuatro series siguen siendo cuatro series— y con él
+   * el descanso, que es del hueco del entreno y no del movimiento.
+   */
+  sustituirEjercicio(exercise: Exercise): void {
+    const indice = this.indice();
+    const anterior = this.ejercicios()[indice];
+    this.sustituyendo.set(null);
+    if (!anterior) return;
+
+    if (this.ejercicios().some((e, i) => i !== indice && e.exercise.id === exercise.id)) {
+      this.aviso.set(`${exercise.name} ya está en el entreno.`);
+      return;
+    }
+
+    this.ejercicios.update((lista) =>
+      lista.map((ejercicio, i) =>
+        i === indice
+          ? {
+              ...ejercicio,
+              exercise,
+              inputTypeOverride: null,
+              note: undefined,
+              sets: ejercicio.sets.map(() => ({})),
+            }
+          : ejercicio,
+      ),
+    );
+
+    this.menuSerie.set(null);
+    this.aviso.set(`${anterior.exercise.name} cambiado por ${exercise.name}.`);
+    this.traerHistorico([exercise.id]);
+    this.tituloEjercicio()?.nativeElement.focus();
+  }
+
+  /* --- El historial del ejercicio ------------------------------------------ */
+
+  abrirHistorial(): void {
+    this.menuEjercicio.set(false);
+    const ejercicio = this.actual();
+    if (!ejercicio) return;
+
+    this.historialAbierto.set(true);
+    this.historial.set(null);
+    this.falloHistorial.set(false);
+    this.cargandoHistorial.set(true);
+
+    this.progressService
+      .getProgress(ejercicio.exercise.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (datos) => {
+          this.historial.set(datos);
+          this.cargandoHistorial.set(false);
+        },
+        error: () => {
+          this.falloHistorial.set(false);
+          this.cargandoHistorial.set(false);
+          this.falloHistorial.set(true);
+        },
+      });
+  }
+
+  cerrarHistorial(): void {
+    this.historialAbierto.set(false);
+  }
+
+  pedirQuitar(): void {
+    this.menuEjercicio.set(false);
+    this.confirmarQuitar.set(true);
   }
 
   quitarEjercicio(): void {
@@ -681,6 +866,41 @@ export class SesionGuiada {
       },
     });
   }
+}
+
+/**
+ * Lo que se hizo un día, en una línea que se lee.
+ *
+ * Con las cuatro series iguales se escriben una vez multiplicadas, que es como
+ * se dice en voz alta: "cuatro por ciento cinco por ocho". Cuando no lo son, la
+ * lista entera sería un rosario de números separados por puntos que hay que
+ * contar para entender, así que se resume por el tope, que es lo que se
+ * recuerda de aquel día.
+ */
+function resumirDia(sesion: ProgressSession): string {
+  const series = sesion.sets.length;
+  if (!series) return 'sin series';
+
+  const primera = sesion.sets[0];
+  const todasIguales = sesion.sets.every(
+    (serie) =>
+      serie.weight === primera.weight && serie.reps === primera.reps && serie.time === primera.time,
+  );
+
+  if (todasIguales) {
+    const partes = [`${series}`];
+    if (primera.weight) partes.push(`${cifra(primera.weight, 2)} kg`);
+    if (primera.reps) partes.push(`${primera.reps}`);
+    if (primera.time) partes.push(`${primera.time}s`);
+    return partes.join(' × ');
+  }
+
+  const cola = sesion.maxWeight
+    ? `máx ${cifra(sesion.maxWeight, 2)} kg`
+    : sesion.totalReps
+      ? `${sesion.totalReps} reps`
+      : `${sesion.totalTime}s`;
+  return `${series} series · ${cola}`;
 }
 
 /**

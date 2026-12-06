@@ -32,7 +32,10 @@ export class ExerciseService {
    * filtra en el servidor.
    */
   buscar(criterios: BusquedaEjercicios): Observable<PaginaEjercicios> {
-    const params: Record<string, string> = { limit: String(criterios.limit ?? 50), offset: String(criterios.offset ?? 0) };
+    const params: Record<string, string> = {
+      limit: String(criterios.limit ?? 50),
+      offset: String(criterios.offset ?? 0),
+    };
 
     if (criterios.q?.trim()) params['q'] = criterios.q.trim();
     if (criterios.category) params['category'] = criterios.category;
@@ -46,6 +49,15 @@ export class ExerciseService {
   }
 
   /** Los valores que de verdad hay, para no enseñar un chip que no da nada. */
+  /**
+   * Otros ejercicios que trabajan lo mismo, para cambiar de ejercicio sin
+   * cambiar de entreno. Lo resuelve el servidor: son mil cuatrocientos, y
+   * cruzar dos listas de músculos aquí obligaría a traerlos todos.
+   */
+  parecidos(exerciseId: string): Observable<Exercise[]> {
+    return this.http.get<Exercise[]>(`${this.baseUrl}/${exerciseId}/parecidos`);
+  }
+
   filtros(): Observable<FiltrosCatalogo> {
     return this.http.get<FiltrosCatalogo>(`${this.baseUrl}/filtros`);
   }

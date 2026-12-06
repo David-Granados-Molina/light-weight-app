@@ -3,9 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
+  OnInit,
   output,
   signal,
   viewChild,
@@ -18,7 +20,7 @@ import { CATEGORY_LABEL } from '../../../core/models/labels';
 import { enEspanol, EQUIPO, MUSCULO, PARTE_DEL_CUERPO } from '../../../core/models/catalogo-labels';
 
 /** De dónde salen los ejercicios que se enseñan. */
-type Fuente = 'todo' | 'favoritos' | 'elegidos';
+type Fuente = 'todo' | 'favoritos' | 'elegidos' | 'recomendados';
 
 const POR_PAGINA = 40;
 
@@ -39,8 +41,9 @@ const ESPERA_TECLEO = 250;
   templateUrl: './buscador-ejercicios.html',
   styleUrl: './buscador-ejercicios.css',
 })
-export class BuscadorEjercicios {
+export class BuscadorEjercicios implements OnInit {
   private readonly exercises = inject(ExerciseService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Los que ya están en el entreno: se marcan y alimentan el chip "Elegidos". */
   readonly yaElegidos = input<Exercise[]>([]);
@@ -51,6 +54,18 @@ export class BuscadorEjercicios {
   readonly crearPedido = output<void>();
   /** Quien lo abre dentro de un entreno no quiere el formulario de alta ahí en medio. */
   readonly permiteCrear = input(true);
+
+  /**
+   * El ejercicio al que hay que buscarle recambio, si se ha entrado por ahí.
+   *
+   * Con uno puesto, el buscador abre por los que trabajan lo mismo en vez de
+   * por el catálogo entero: quien cambia de ejercicio porque la máquina está
+   * ocupada no quiere mil cuatrocientos, quiere los cuatro que valen.
+   */
+  readonly parecidosA = input<Exercise | null>(null);
+
+  readonly recomendados = signal<Exercise[]>([]);
+  readonly cargandoRecomendados = signal(false);
 
   private readonly dialogRef = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
@@ -80,7 +95,11 @@ export class BuscadorEjercicios {
   private readonly tecleo = new Subject<void>();
 
   /** Los elegidos se enseñan tal cual: ya los tiene el padre, no hay que pedirlos. */
-  readonly listaVisible = computed(() => (this.fuente() === 'elegidos' ? this.yaElegidos() : this.items()));
+  readonly listaVisible = computed(() => {
+    if (this.fuente() === 'elegidos') return this.yaElegidos();
+    if (this.fuente() === 'recomendados') return this.recomendados();
+    return this.items();
+  });
 
   readonly idsElegidos = computed(() => new Set(this.yaElegidos().map((e) => e.id)));
 
@@ -149,6 +168,31 @@ export class BuscadorEjercicios {
     });
   }
 
+  /*
+   * Aquí y no en el constructor: cuando se construye el componente, Angular
+   * todavía no le ha puesto las entradas, así que `parecidosA()` sería siempre
+   * `null` y el buscador abriría por el catálogo entero.
+   */
+  ngOnInit(): void {
+    const parecidosA = this.parecidosA();
+    if (!parecidosA) return;
+
+    // Las recomendaciones son una lista corta y cerrada: se piden una vez al
+    // abrir y no tienen páginas ni filtros que las vuelvan a consultar.
+    this.fuente.set('recomendados');
+    this.cargandoRecomendados.set(true);
+    this.exercises
+      .parecidos(parecidosA.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (lista) => {
+          this.recomendados.set(lista);
+          this.cargandoRecomendados.set(false);
+        },
+        error: () => this.cargandoRecomendados.set(false),
+      });
+  }
+
   private criterios(offset: number): BusquedaEjercicios {
     return {
       q: this.texto(),
@@ -177,7 +221,9 @@ export class BuscadorEjercicios {
 
   elegirFuente(fuente: Fuente): void {
     this.fuente.set(fuente);
-    if (fuente !== 'elegidos') this.consultas.next(0);
+    // "Elegidos" y "Recomendados" son listas que ya están en memoria: pedirle
+    // otra página al servidor para no enseñarla es trabajo tirado.
+    if (fuente !== 'elegidos' && fuente !== 'recomendados') this.consultas.next(0);
   }
 
   elegirParte(valor: string | null): void {

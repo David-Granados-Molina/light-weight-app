@@ -35,12 +35,12 @@
      superficie y tiene que separarse de ella, no confundirse. */
   --silueta-inerte: #333a46;
 
-  /* Lo que el entreno toca pero aún no se ha hecho. Es el mismo verde de
-     `--color-positive` con la luz bajada: el tono dice "esto va contigo" y la
-     luz dice "todavía no". Dos colores distintos obligarían a mirar la leyenda
-     cada vez. Vive aquí y no en el componente porque lo gastan tres sitios —la
-     silueta, la leyenda y el carril de las barras— y tienen que coincidir. */
-  --verde-pendiente: oklch(from var(--color-positive) calc(l * 0.72) calc(c * 0.95) h);
+  /* Lo que el entreno toca pero aún no se ha hecho. Es el color del tema con la
+     luz bajada: el tono dice "esto va contigo" y la luz dice "todavía no". Dos
+     colores distintos obligarían a mirar la leyenda cada vez. Vive aquí y no en
+     el componente porque lo gastan tres sitios —la silueta, la leyenda y el
+     carril de las barras— y tienen que coincidir. */
+  --acento-pendiente: oklch(from var(--accent-solid) calc(l * 0.72) calc(c * 0.95) h);
 
   --line: rgb(255 255 255 / 7%);
   --line-strong: rgb(255 255 255 / 13%);

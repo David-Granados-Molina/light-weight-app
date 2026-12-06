@@ -165,3 +165,89 @@ describe('favoritos', () => {
     await prisma.exerciseFavorite.deleteMany({ where: { exerciseId: ejercicio.id } });
   });
 });
+
+describe('GET /api/exercises/:id/parecidos', () => {
+  let mia: Actor;
+  let ajena: Actor;
+  let origen: { id: string };
+
+  // La base de desarrollo tiene 1.424 ejercicios de verdad: con músculos reales
+  // los de la prueba se quedarían fuera del corte de la respuesta.
+  const MUSCULO = 'musculo-de-prueba';
+  const OTRO_MUSCULO = 'otro-musculo-de-prueba';
+  const ZONA = 'zona-de-prueba';
+
+  beforeAll(async () => {
+    await limpiar();
+    mia = await crearActor('mia');
+    ajena = await crearActor('ajena');
+
+    origen = await crearEjercicio('press banca', null, {
+      target: MUSCULO,
+      bodyPart: ZONA,
+      equipment: 'barra-de-prueba',
+    });
+    await crearEjercicio('aperturas', null, { target: MUSCULO, bodyPart: ZONA });
+    await crearEjercicio('fondos', null, { target: OTRO_MUSCULO, bodyPart: ZONA });
+    await crearEjercicio('curl', null, { target: OTRO_MUSCULO, bodyPart: 'otra-zona-de-prueba' });
+    // Uno hecho a mano: sin `target`, con los músculos escritos en el array.
+    await crearEjercicio('press mio', mia.id, { primaryMuscles: [MUSCULO] });
+    await crearEjercicio('press ajeno', ajena.id, { primaryMuscles: [MUSCULO] });
+  });
+
+  afterAll(limpiar);
+
+  const nombres = (res: { body: { name: string }[] }) =>
+    res.body.filter((e) => e.name.startsWith(MARCA)).map((e) => e.name.replace(`${MARCA} `, ''));
+
+  it('propone los que comparten músculo', async () => {
+    const res = await request(app).get(`/api/exercises/${origen.id}/parecidos`).set(mia.cabecera);
+
+    expect(res.status).toBe(200);
+    expect(nombres(res)).toContain('aperturas');
+  });
+
+  /* El catálogo guarda `target` y las fichas propias un array: valen las dos. */
+  it('propone también los creados a mano, que no tienen target', async () => {
+    const res = await request(app).get(`/api/exercises/${origen.id}/parecidos`).set(mia.cabecera);
+
+    expect(nombres(res)).toContain('press mio');
+  });
+
+  it('no se propone a sí mismo', async () => {
+    const res = await request(app).get(`/api/exercises/${origen.id}/parecidos`).set(mia.cabecera);
+
+    expect(nombres(res)).not.toContain('press banca');
+  });
+
+  /*
+   * El fallo que esto caza: un `OR` de músculos escrito como hermano del `OR`
+   * de visibilidad lo anularía, y cambiar de ejercicio pasaría a ofrecer los
+   * ejercicios privados de otra persona.
+   */
+  it('no propone los ejercicios privados de otro', async () => {
+    const res = await request(app).get(`/api/exercises/${origen.id}/parecidos`).set(mia.cabecera);
+
+    expect(nombres(res)).not.toContain('press ajeno');
+  });
+
+  it('pone primero el que comparte músculo y después el que solo comparte zona', async () => {
+    const res = await request(app).get(`/api/exercises/${origen.id}/parecidos`).set(mia.cabecera);
+    const lista = nombres(res);
+
+    expect(lista.indexOf('aperturas')).toBeLessThan(lista.indexOf('fondos'));
+  });
+
+  it('deja fuera lo que no comparte ni músculo ni zona', async () => {
+    const res = await request(app).get(`/api/exercises/${origen.id}/parecidos`).set(mia.cabecera);
+
+    expect(nombres(res)).not.toContain('curl');
+  });
+
+  it('un ejercicio que no existe para ti es un 404', async () => {
+    const privado = await crearEjercicio('privado de mia', mia.id, { target: MUSCULO });
+    const res = await request(app).get(`/api/exercises/${privado.id}/parecidos`).set(ajena.cabecera);
+
+    expect(res.status).toBe(404);
+  });
+});

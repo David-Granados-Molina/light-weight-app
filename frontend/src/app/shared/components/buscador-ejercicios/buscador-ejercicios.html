@@ -5,7 +5,9 @@
         <path d="M15 18l-6-6 6-6" />
       </svg>
     </button>
-    <h2 id="bus-titulo" class="bus-titulo">Añadir ejercicio</h2>
+    <h2 id="bus-titulo" class="bus-titulo">
+      {{ parecidosA() ? 'Cambiar de ejercicio' : 'Añadir ejercicio' }}
+    </h2>
     <button
       type="button"
       class="bus-vista"
@@ -52,6 +54,11 @@
        quita qué. -->
   <div class="bus-chips">
     <div class="bus-fila" role="group" aria-label="De dónde">
+      @if (parecidosA()) {
+        <button type="button" class="chip" [class.chip-on]="fuente() === 'recomendados'" [attr.aria-pressed]="fuente() === 'recomendados'" (click)="elegirFuente('recomendados')">
+          Recomendados
+        </button>
+      }
       <button type="button" class="chip" [class.chip-on]="fuente() === 'favoritos'" [attr.aria-pressed]="fuente() === 'favoritos'" (click)="elegirFuente('favoritos')">
         ★ Favoritos
       </button>
@@ -100,7 +107,12 @@
     </button>
     }
 
-    @if (fuente() !== 'elegidos' && cargando() && !items().length) {
+    @if (fuente() === 'recomendados' && cargandoRecomendados()) {
+      <p class="bus-aviso" role="status">Buscando parecidos…</p>
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="lw-skel bus-skel" aria-hidden="true"></div>
+      }
+    } @else if (fuente() !== 'elegidos' && fuente() !== 'recomendados' && cargando() && !items().length) {
       <p class="bus-aviso" role="status">Buscando…</p>
       @for (i of [1, 2, 3, 4, 5, 6]; track i) {
         <div class="lw-skel bus-skel" aria-hidden="true"></div>
@@ -113,6 +125,8 @@
           Todavía no has marcado ningún favorito. Toca la estrella de un ejercicio para tenerlo siempre a mano.
         } @else if (fuente() === 'elegidos') {
           Aún no has añadido ningún ejercicio a este entreno.
+        } @else if (fuente() === 'recomendados') {
+          No hay ningún ejercicio parecido a este en el catálogo. Busca en “Todo”.
         } @else {
           Ningún ejercicio coincide. Prueba con menos filtros o créalo tú.
         }
@@ -154,7 +168,13 @@
           type="button"
           class="tarjeta-mas"
           [disabled]="idsElegidos().has(ejercicio.id)"
-          [attr.aria-label]="idsElegidos().has(ejercicio.id) ? ejercicio.name + ', ya está en el entreno' : 'Añadir ' + ejercicio.name + ' al entreno'"
+          [attr.aria-label]="
+            idsElegidos().has(ejercicio.id)
+              ? ejercicio.name + ', ya está en el entreno'
+              : parecidosA()
+                ? 'Cambiar ' + parecidosA()!.name + ' por ' + ejercicio.name
+                : 'Añadir ' + ejercicio.name + ' al entreno'
+          "
           (click)="anadir(ejercicio)"
         >
           @if (idsElegidos().has(ejercicio.id)) {
