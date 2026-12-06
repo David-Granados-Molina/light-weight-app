@@ -33,33 +33,66 @@ const vacioANull = <T>(valor: T | '' | undefined): T | null | undefined =>
  * ejercicios, así que el buscador pide por páginas y filtra en el servidor.
  * Sin `limit` se devuelve todo, como antes, para lo que todavía lo espera.
  */
+/**
+ * Cuantos ejercicios como mucho en una respuesta paginada. El movil enseña 40
+ * por pagina; el tope esta para que una llamada a mano no se baje el catalogo
+ * entero por la puerta de atras, que es justo lo que se queria arreglar.
+ */
 const TOPE = 500;
 
-// GET /api/exercises?q=&category=&bodyPart=&equipment=&type=&soloFavoritos=&limit=&offset=
-exercisesRouter.get('/', asyncHandler(async (req, res) => {
-  const { category, q, bodyPart, equipment, type } = req.query;
-  const userId = req.userId!;
-  const limit = Math.min(Number(req.query.limit) || 0, TOPE);
-  const offset = Number(req.query.offset) || 0;
+/**
+ * Los parametros vienen de la barra de direcciones, asi que se validan como el
+ * cuerpo de un POST. Sin esto un `?category=foo` llega hasta Prisma y sale como
+ * un 500, y un `?limit=-5` acaba en un `take` negativo, que en Prisma significa
+ * "hacia atras" y devuelve otra pagina distinta de la pedida.
+ */
+const busquedaSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  category: z.enum(['gym', 'calistenia']).optional(),
+  type: z.enum(['empuje', 'tiron', 'pierna', 'core', 'cardio']).optional(),
+  bodyPart: z.string().max(60).optional(),
+  equipment: z.string().max(60).optional(),
+  soloFavoritos: z.enum(['true', 'false']).optional(),
+  soloMios: z.enum(['true', 'false']).optional(),
+  limit: z.coerce.number().int().min(0).max(TOPE).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
 
-  const texto = String(q ?? '').trim();
+// GET /api/exercises?q=&category=&bodyPart=&equipment=&type=&soloFavoritos=&soloMios=&limit=&offset=
+exercisesRouter.get('/', asyncHandler(async (req, res) => {
+  const parsed = busquedaSchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+
+  const { category, bodyPart, equipment, type, soloMios, soloFavoritos } = parsed.data;
+  const userId = req.userId!;
+  const limit = parsed.data.limit ?? 0;
+  const offset = parsed.data.offset ?? 0;
+  const texto = parsed.data.q ?? '';
   const where = {
-    ...visiblePara(userId),
-    ...(req.query.soloFavoritos === 'true' ? { favorites: { some: { userId } } } : {}),
-    ...(category ? { category: category as 'gym' | 'calistenia' } : {}),
-    ...(type ? { type: type as 'empuje' | 'tiron' | 'pierna' | 'core' | 'cardio' } : {}),
-    ...(bodyPart ? { bodyPart: String(bodyPart) } : {}),
-    ...(equipment ? { equipment: String(equipment) } : {}),
-    // Se busca por los dos nombres: quien escribe "bench press" y quien escribe
-    // "press de banca" buscan lo mismo.
-    ...(texto
-      ? {
-          OR: [
-            { name: { contains: texto, mode: 'insensitive' as const } },
-            { nameEn: { contains: texto, mode: 'insensitive' as const } },
-          ],
-        }
-      : {}),
+    // Dentro de un AND para que el OR de la visibilidad y el del texto no se pisen:
+    // como claves del mismo objeto, el segundo anularía al primero y una búsqueda
+    // dejaría ver los ejercicios privados de otros usuarios.
+    AND: [
+      visiblePara(userId),
+      ...(texto
+        ? [
+            {
+              // Se busca por los dos nombres: quien escribe "bench press" y quien
+              // escribe "press de banca" buscan lo mismo.
+              OR: [
+                { name: { contains: texto, mode: 'insensitive' as const } },
+                { nameEn: { contains: texto, mode: 'insensitive' as const } },
+              ],
+            },
+          ]
+        : []),
+    ],
+    ...(soloMios === 'true' ? { createdById: userId } : {}),
+    ...(soloFavoritos === 'true' ? { favorites: { some: { userId } } } : {}),
+    ...(category ? { category } : {}),
+    ...(type ? { type } : {}),
+    ...(bodyPart ? { bodyPart } : {}),
+    ...(equipment ? { equipment } : {}),
   };
 
   const exercises = await prisma.exercise.findMany({
