@@ -38,6 +38,8 @@ const sessionExerciseSchema = z.object({
   exerciseId: z.string(),
   note: z.string().max(500).optional().nullable(),
   inputTypeOverride: z.enum(['peso', 'reps', 'tiempo', 'emom', 'min']).optional().nullable(),
+  // Los que comparten número y van seguidos se hicieron en superserie.
+  supersetGroup: z.number().int().min(0).max(50).optional().nullable(),
   sets: z.array(setSchema).min(1),
 });
 
@@ -237,6 +239,7 @@ sessionsRouter.post('/', asyncHandler(async (req, res) => {
           note: e.note ?? null,
           order: i,
           inputTypeOverride: e.inputTypeOverride ?? null,
+          supersetGroup: e.supersetGroup ?? null,
           sets: {
             create: e.sets.map((s) => ({
               setNumber: s.setNumber,
@@ -293,6 +296,7 @@ sessionsRouter.put('/:id', asyncHandler(async (req, res) => {
               note: e.note ?? null,
               order: i,
               inputTypeOverride: e.inputTypeOverride ?? null,
+              supersetGroup: e.supersetGroup ?? null,
               sets: {
                 create: e.sets.map((s) => ({
                   setNumber: s.setNumber,

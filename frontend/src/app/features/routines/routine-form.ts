@@ -29,6 +29,45 @@ interface ExerciseRow {
   videoUrl: string;
   /** Descanso entre series, en segundos. */
   restSeconds: number | null;
+  /** Con quién va en superserie. `null` es un ejercicio suelto. */
+  supersetGroup: number | null;
+}
+
+/**
+ * Deja las superseries en su sitio después de mover o borrar.
+ *
+ * Una superserie es un tramo seguido: si al arrastrar un ejercicio se separa de
+ * los suyos, deja de estar en superserie, porque alternar con uno que está tres
+ * filas más abajo no es nada. Y un grupo que se queda con un solo ejercicio
+ * tampoco es una superserie, así que se deshace.
+ *
+ * De paso renumera desde 1, para que dos tramos distintos no acaben con el
+ * mismo número y se dibujen como si fueran uno.
+ */
+function normalizarSuperseries(filas: ExerciseRow[]): ExerciseRow[] {
+  const grupos: (number | null)[] = filas.map(() => null);
+  let siguiente = 1;
+  let i = 0;
+
+  while (i < filas.length) {
+    const grupo = filas[i].supersetGroup;
+    if (grupo === null) {
+      i++;
+      continue;
+    }
+
+    let fin = i;
+    while (fin + 1 < filas.length && filas[fin + 1].supersetGroup === grupo) fin++;
+    if (fin > i) {
+      const id = siguiente++;
+      for (let j = i; j <= fin; j++) grupos[j] = id;
+    }
+    i = fin + 1;
+  }
+
+  return filas.map((fila, j) =>
+    fila.supersetGroup === grupos[j] ? fila : { ...fila, supersetGroup: grupos[j] },
+  );
 }
 
 const EXERCISE_TYPES: ExerciseType[] = ['empuje', 'tiron', 'pierna', 'core', 'cardio'];
@@ -191,6 +230,7 @@ export class RoutineForm {
               description: e.description ?? '',
               videoUrl: e.videoUrl ?? '',
               restSeconds: e.restSeconds ?? null,
+              supersetGroup: e.supersetGroup ?? null,
             })),
           );
           this.loading.set(false);
@@ -230,6 +270,7 @@ export class RoutineForm {
         description: '',
         videoUrl: '',
         restSeconds: isCardio ? null : 90,
+        supersetGroup: null,
       },
     ]);
   }
@@ -245,7 +286,7 @@ export class RoutineForm {
   confirmRemoveExercise(): void {
     const index = this.removeIndex();
     if (index === null) return;
-    this.exercises.update((list) => list.filter((_, i) => i !== index));
+    this.exercises.update((list) => normalizarSuperseries(list.filter((_, i) => i !== index)));
     this.removeIndex.set(null);
   }
 
@@ -253,7 +294,51 @@ export class RoutineForm {
     this.exercises.update((list) => {
       const copy = [...list];
       moveItemInArray(copy, event.previousIndex, event.currentIndex);
-      return copy;
+      return normalizarSuperseries(copy);
+    });
+  }
+
+  /** Este ejercicio y el de abajo comparten superserie. */
+  enSuperserieConElSiguiente(index: number): boolean {
+    const filas = this.exercises();
+    const grupo = filas[index]?.supersetGroup;
+    return grupo !== null && grupo !== undefined && filas[index + 1]?.supersetGroup === grupo;
+  }
+
+  unirConElSiguiente(index: number): void {
+    this.exercises.update((list) => {
+      if (index + 1 >= list.length) return list;
+
+      const copia = [...list];
+      const deArriba = copia[index].supersetGroup;
+      const deAbajo = copia[index + 1].supersetGroup;
+      // Si el de abajo ya arrastraba a los suyos, se vienen todos: unir dos
+      // superseries hace una sola, no deja a la mitad fuera.
+      const grupo = deArriba ?? deAbajo ?? Math.max(0, ...copia.map((f) => f.supersetGroup ?? 0)) + 1;
+      for (let i = 0; i < copia.length; i++) {
+        const suyo = copia[i].supersetGroup;
+        if (i === index || i === index + 1 || (deAbajo !== null && suyo === deAbajo)) {
+          copia[i] = { ...copia[i], supersetGroup: grupo };
+        }
+      }
+      return normalizarSuperseries(copia);
+    });
+  }
+
+  separarDelSiguiente(index: number): void {
+    this.exercises.update((list) => {
+      const grupo = list[index]?.supersetGroup;
+      if (grupo === null || grupo === undefined) return list;
+
+      // Se corta por aquí y lo de abajo sigue junto por su cuenta: partir una
+      // tri-serie por el medio deja una pareja, no tres ejercicios sueltos.
+      // Lo que quede de uno lo deshace `normalizarSuperseries`.
+      const cola = Math.max(0, ...list.map((f) => f.supersetGroup ?? 0)) + 1;
+      const copia = [...list];
+      for (let i = index + 1; i < copia.length && copia[i].supersetGroup === grupo; i++) {
+        copia[i] = { ...copia[i], supersetGroup: cola };
+      }
+      return normalizarSuperseries(copia);
     });
   }
 
@@ -496,6 +581,7 @@ export class RoutineForm {
         description: e.description.trim() || null,
         videoUrl: e.videoUrl.trim() || null,
         restSeconds: e.restSeconds,
+        supersetGroup: e.supersetGroup,
       })),
     };
 

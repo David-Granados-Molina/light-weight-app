@@ -88,6 +88,73 @@
   gap: var(--s-4);
 }
 
+/* Las dos filas de una superserie se tocan y el enlace de en medio las cose:
+   leerlas como un bloque es lo que dice que se alternan. */
+.rf-row.sigue-abajo {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  margin-bottom: calc(var(--s-3) * -1);
+}
+
+.rf-row.viene-de-arriba {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: 0;
+  margin-top: calc(var(--s-3) * -1);
+}
+
+.rf-superserie-aviso {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--accent-text);
+}
+
+.rf-union {
+  display: flex;
+  justify-content: center;
+}
+
+.rf-union.is-unida {
+  /* Metido entre las dos tarjetas pegadas, no separándolas. */
+  margin: calc(var(--s-3) * -1) 0;
+  z-index: 1;
+}
+
+.rf-union-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  /* Hasta que no se busca no pide atención: la mayoría de rutinas no llevan
+     ninguna superserie y esto sale entre cada dos ejercicios. */
+  opacity: 0.45;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out);
+}
+
+.rf-union-btn:hover,
+.rf-union-btn:focus-visible {
+  opacity: 1;
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.rf-union-btn.is-unida {
+  opacity: 1;
+  color: var(--accent-text);
+  border-color: var(--accent-soft);
+  background: var(--accent-soft);
+}
+
 .rf-row.cdk-drag-preview {
   box-shadow: var(--shadow-3);
   border-color: var(--line-strong);

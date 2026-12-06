@@ -153,8 +153,15 @@
         </button>
 
         <div class="rf-list" cdkDropList (cdkDropListDropped)="onDrop($event)">
-          @for (item of exercises(); track item.exerciseId; let i = $index) {
-            <article class="lw-card lw-spine rf-row" cdkDrag [style.border-left-color]="categoryColor[item.exercise.category]">
+          @for (item of exercises(); track item.exerciseId; let i = $index; let ultimo = $last) {
+            <article
+              class="lw-card lw-spine rf-row"
+              cdkDrag
+              [class.es-superserie]="item.supersetGroup !== null"
+              [class.sigue-abajo]="enSuperserieConElSiguiente(i)"
+              [class.viene-de-arriba]="i > 0 && enSuperserieConElSiguiente(i - 1)"
+              [style.border-left-color]="categoryColor[item.exercise.category]"
+            >
               <div class="rf-row-head">
                 <button type="button" class="lw-icon-btn rf-drag" cdkDragHandle aria-label="Arrastrar para reordenar">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -231,6 +238,14 @@
                 </div>
               }
 
+              @if (item.supersetGroup !== null) {
+                <p class="rf-superserie-aviso">
+                  En superserie: se alterna con
+                  {{ enSuperserieConElSiguiente(i) ? 'el de abajo' : 'el de arriba' }}, sin descanso
+                  entre medias.
+                </p>
+              }
+
               <div class="rf-rest">
                 <span class="lw-label">Descanso entre series</span>
                 <div class="rf-rest-wheels">
@@ -239,6 +254,29 @@
                 </div>
               </div>
             </article>
+
+            <!-- El enlace va entre las dos filas y no dentro de una: lo que se
+                 marca es que ese par va junto, y ahí es donde se mira. -->
+            @if (!ultimo) {
+              <div class="rf-union" [class.is-unida]="enSuperserieConElSiguiente(i)">
+                @if (enSuperserieConElSiguiente(i)) {
+                  <button type="button" class="rf-union-btn is-unida" (click)="separarDelSiguiente(i)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M9 17H7A5 5 0 017 7h2M15 7h2a5 5 0 014 8" />
+                      <path d="M3 3l18 18" />
+                    </svg>
+                    Superserie · separar
+                  </button>
+                } @else {
+                  <button type="button" class="rf-union-btn" (click)="unirConElSiguiente(i)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M9 17H7A5 5 0 017 7h2M15 7h2a5 5 0 010 10h-2M8 12h8" />
+                    </svg>
+                    Unir en superserie
+                  </button>
+                }
+              </div>
+            }
           } @empty {
             <div class="lw-empty">
               <svg class="lw-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

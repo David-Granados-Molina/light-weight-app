@@ -20,6 +20,8 @@ const routineExerciseSchema = z
     videoUrl: z.string().url().max(500).optional().nullable().or(z.literal('')),
     // Descanso entre series, en segundos. Hasta 10 minutos.
     restSeconds: z.number().int().min(0).max(600).optional().nullable(),
+    // Los que comparten número y van seguidos se hacen en superserie.
+    supersetGroup: z.number().int().min(0).max(50).optional().nullable(),
   })
   .refine((data) => data.targetRepsMax >= data.targetRepsMin, {
     message: 'targetRepsMax debe ser mayor o igual que targetRepsMin',
@@ -116,6 +118,7 @@ export async function copyRoutineTo(routineId: string, targetUserId: string) {
       description: e.description,
       videoUrl: e.videoUrl,
       restSeconds: e.restSeconds,
+      supersetGroup: e.supersetGroup,
     })),
   });
 }

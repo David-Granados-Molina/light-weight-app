@@ -29,6 +29,11 @@ export interface AddedExercise {
   /** Descanso entre series recomendado por la rutina, en segundos. */
   restSeconds?: number | null;
   /**
+   * Con quién va en superserie. Los que comparten número y van seguidos se
+   * hacen alternando, sin descanso entre medias.
+   */
+  supersetGroup?: number | null;
+  /**
    * Marcado como hecho durante este entreno. Solo vive en el borrador: es una
    * ayuda para no perder el hilo entre series, no un dato del entreno guardado.
    */

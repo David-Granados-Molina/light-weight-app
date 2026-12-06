@@ -23,6 +23,12 @@ export interface RoutineExercise {
   videoUrl?: string | null;
   /** Descanso recomendado entre series, en segundos. */
   restSeconds?: number | null;
+  /**
+   * Con quién va en superserie. Los ejercicios que comparten número y van
+   * seguidos se hacen alternando, sin descanso entre medias. `null` es un
+   * ejercicio suelto, que es lo que son todos salvo que se diga.
+   */
+  supersetGroup?: number | null;
   order: number;
 }
 
@@ -50,6 +56,12 @@ export interface RoutineExerciseInput {
   description?: string | null;
   videoUrl?: string | null;
   restSeconds?: number | null;
+  /**
+   * Con quién va en superserie. Los ejercicios que comparten número y van
+   * seguidos se hacen alternando, sin descanso entre medias. `null` es un
+   * ejercicio suelto, que es lo que son todos salvo que se diga.
+   */
+  supersetGroup?: number | null;
 }
 
 export interface RoutineInput {

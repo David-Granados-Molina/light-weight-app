@@ -121,6 +121,7 @@ export class InicioEntreno {
       description: re.description,
       videoUrl: re.videoUrl,
       restSeconds: re.restSeconds,
+      supersetGroup: re.supersetGroup,
     }));
 
     this.arrancar(ejercicios, rutina.id, {

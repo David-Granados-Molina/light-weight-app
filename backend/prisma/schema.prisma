@@ -341,6 +341,13 @@ model RoutineExercise {
   videoUrl      String?
   /// Descanso recomendado entre series, en segundos.
   restSeconds   Int?
+  /// Qué ejercicios van en superserie: los que comparten número y van seguidos
+  /// se hacen alternando, sin descanso entre medias. `null` es un ejercicio
+  /// suelto, que es lo que son todos hasta que alguien diga lo contrario.
+  ///
+  /// Un número y no una tabla aparte porque así borrar un ejercicio no deja
+  /// nada roto: el grupo se queda de uno y vuelve a dibujarse como suelto.
+  supersetGroup Int?
   order         Int      @default(0)
 }
 
@@ -383,6 +390,13 @@ model SessionExercise {
   // EMOM solo en este entreno), sin duplicar el ejercicio ni cambiar su tipo
   // por defecto para el resto de entrenos.
   inputTypeOverride InputType?
+  /// Qué ejercicios van en superserie: los que comparten número y van seguidos
+  /// se hacen alternando, sin descanso entre medias. `null` es un ejercicio
+  /// suelto, que es lo que son todos hasta que alguien diga lo contrario.
+  ///
+  /// Un número y no una tabla aparte porque así borrar un ejercicio no deja
+  /// nada roto: el grupo se queda de uno y vuelve a dibujarse como suelto.
+  supersetGroup     Int?
   sets              SessionSet[]
 
   @@index([exerciseId])

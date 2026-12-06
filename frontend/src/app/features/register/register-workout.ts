@@ -908,6 +908,7 @@ export class RegisterWorkout {
         exerciseId: a.exercise.id,
         note: a.note ?? null,
         inputTypeOverride: a.inputTypeOverride ?? null,
+        supersetGroup: a.supersetGroup ?? null,
         sets: a.sets.map((s, i) => ({
           setNumber: i + 1,
           weight: s.weight ?? null,

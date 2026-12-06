@@ -912,6 +912,7 @@ export class SesionGuiada {
         exerciseId: e.exercise.id,
         note: e.note ?? null,
         inputTypeOverride: e.inputTypeOverride ?? null,
+        supersetGroup: e.supersetGroup ?? null,
         sets: e.sets.map((s, i) => ({
           setNumber: i + 1,
           weight: s.weight ?? null,

@@ -38,6 +38,7 @@ export class RepetirEntreno {
         exercise: se.exercise,
         sets: se.sets.map(() => ({})),
         inputTypeOverride: se.inputTypeOverride,
+        supersetGroup: se.supersetGroup,
         ...planDeAquelDia(se.sets.map((s) => s.reps)),
       }));
 

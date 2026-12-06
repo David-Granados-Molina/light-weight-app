@@ -16,6 +16,12 @@ export interface SessionExercise {
   order: number;
   /** Si no es null, sustituye al inputType del ejercicio solo para este entreno (ver EMOM puntual). */
   inputTypeOverride: InputType | null;
+  /**
+   * Con quién va en superserie. Los ejercicios que comparten número y van
+   * seguidos se hacen alternando, sin descanso entre medias. `null` es un
+   * ejercicio suelto, que es lo que son todos salvo que se diga.
+   */
+  supersetGroup?: number | null;
   sets: SessionSet[];
 }
 
@@ -44,6 +50,12 @@ export interface SessionExerciseInput {
   exerciseId: string;
   note?: string | null;
   inputTypeOverride?: InputType | null;
+  /**
+   * Con quién va en superserie. Los ejercicios que comparten número y van
+   * seguidos se hacen alternando, sin descanso entre medias. `null` es un
+   * ejercicio suelto, que es lo que son todos salvo que se diga.
+   */
+  supersetGroup?: number | null;
   sets: SessionSetInput[];
 }
 
