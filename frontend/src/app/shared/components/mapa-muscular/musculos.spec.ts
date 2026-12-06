@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aRegiones, ETIQUETA } from './musculos';
+import { aRegiones, clasificar, ETIQUETA } from './musculos';
 import { Region, VISTAS } from './siluetas';
 
 /** Para escribir `expect(…).toEqual(['pectorales'])` sin pelearse con el Set. */
@@ -80,5 +80,32 @@ describe('las etiquetas y las siluetas', () => {
     for (const [region, etiqueta] of Object.entries(ETIQUETA)) {
       expect(regiones(etiqueta)).toContain(region);
     }
+  });
+});
+
+describe('el vocabulario de músculos', () => {
+  it('entiende "Femoral", que es como se llama al isquiotibial en el gimnasio', () => {
+    expect([...aRegiones(['Femoral'])]).toEqual(['isquiotibiales']);
+  });
+
+  it('da igual la tilde y el singular', () => {
+    expect([...aRegiones(['Gluteo'])]).toEqual(['gluteos']);
+    expect([...aRegiones(['Glúteo'])]).toEqual(['gluteos']);
+    expect([...aRegiones(['Glúteos'])]).toEqual(['gluteos']);
+    expect([...aRegiones(['GEMELO'])]).toEqual(['gemelos']);
+  });
+
+  it('coloca el peso muerto entero', () => {
+    const { regiones, sinMapear } = clasificar(['Espalda baja', 'Femoral', 'Glúteo']);
+
+    expect([...regiones].sort()).toEqual(['gluteos', 'isquiotibiales', 'lumbares']);
+    expect(sinMapear).toEqual([]);
+  });
+
+  it('lo que no sabe colocar lo devuelve en vez de tragárselo', () => {
+    const { regiones, sinMapear } = clasificar(['Pecho', 'Músculo inventado']);
+
+    expect([...regiones]).toEqual(['pectorales']);
+    expect(sinMapear).toEqual(['Músculo inventado']);
   });
 });

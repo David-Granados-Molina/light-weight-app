@@ -41,7 +41,7 @@ import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-di
 import { DatePickerPopover } from '../../shared/components/date-picker-popover/date-picker-popover';
 import { HojaInferior } from '../../shared/components/hoja-inferior/hoja-inferior';
 import { MapaMuscular } from '../../shared/components/mapa-muscular/mapa-muscular';
-import { aRegiones, ETIQUETA } from '../../shared/components/mapa-muscular/musculos';
+import { aRegiones, clasificar, ETIQUETA } from '../../shared/components/mapa-muscular/musculos';
 import { Region } from '../../shared/components/mapa-muscular/siluetas';
 import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
 import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
@@ -54,11 +54,13 @@ interface UltimaVez {
 }
 
 /** Un músculo del entreno y las series que le tocan. */
+/** Un músculo que toca el ejercicio, y si lo toca de lleno o de paso. */
 interface MusculoSesion {
-  region: Region;
+  clave: string;
   etiqueta: string;
-  hechas: number;
-  totales: number;
+  principal: boolean;
+  /** `null` si la silueta no sabe dónde pintarlo, pero el ejercicio lo declara. */
+  region: Region | null;
 }
 
 /** Una serie del último día, ya escrita, columna por columna. */
@@ -278,45 +280,91 @@ export class SesionGuiada {
   });
 
   /**
-   * Qué músculos toca el entreno y cuántas series le quedan a cada uno.
+   * Qué músculos toca el ejercicio que se está haciendo, y cuántas series le
+   * quedan a cada uno.
    *
-   * Cuenta series y no ejercicios: tres series de press y una de aperturas no
-   * son "dos ejercicios de pecho", son cuatro series, y es lo que se nota al
-   * día siguiente. Un músculo secundario suma igual que uno principal porque
-   * la lista contesta a qué se está trabajando hoy, no a cuánto.
+   * Solo el de ahora y no el entreno entero: pintada la sesión completa, la
+   * silueta salía medio cuerpo en color hiciera uno lo que hiciera, y entre
+   * serie y serie lo que se mira es qué se está trabajando en este momento.
+   *
+   * El principal y los secundarios cuentan igual: la lista contesta a qué
+   * toca este ejercicio, no a cuánto.
    */
   readonly musculosSesion = computed<MusculoSesion[]>(() => {
-    const cuenta = new Map<Region, { hechas: number; totales: number }>();
+    const ejercicio = this.actual();
+    if (!ejercicio) return [];
 
-    for (const ejercicio of this.ejercicios()) {
-      const hechas = ejercicio.sets.filter((serie) => serie.hecha).length;
-      const totales = ejercicio.sets.length;
-      for (const region of this.regionesDe(ejercicio)) {
-        const previo = cuenta.get(region) ?? { hechas: 0, totales: 0 };
-        cuenta.set(region, { hechas: previo.hechas + hechas, totales: previo.totales + totales });
-      }
-    }
+    const primero = this.principalesDe(ejercicio);
+    const luego = this.secundariosDe(ejercicio);
 
-    return [...cuenta]
-      .map(([region, suma]) => ({ region, etiqueta: ETIQUETA[region], ...suma }))
-      .sort((a, b) => b.totales - a.totales || a.etiqueta.localeCompare(b.etiqueta, 'es'));
+    const fila = (region: Region, principal: boolean): MusculoSesion => ({
+      clave: region,
+      etiqueta: ETIQUETA[region],
+      principal,
+      region,
+    });
+    const suelto = (nombre: string, principal: boolean): MusculoSesion => ({
+      clave: `?${nombre}`,
+      etiqueta: nombre,
+      principal,
+      region: null,
+    });
+    const porNombre = (a: MusculoSesion, b: MusculoSesion) =>
+      a.etiqueta.localeCompare(b.etiqueta, 'es');
+
+    const secundarias = [...luego.regiones].filter((r) => !primero.regiones.has(r));
+    const sueltosSecundarios = luego.sinMapear.filter((n) => !primero.sinMapear.includes(n));
+
+    return [
+      ...[...primero.regiones].map((r) => fila(r, true)).sort(porNombre),
+      ...primero.sinMapear.map((n) => suelto(n, true)).sort(porNombre),
+      ...secundarias.map((r) => fila(r, false)).sort(porNombre),
+      ...sueltosSecundarios.map((n) => suelto(n, false)).sort(porNombre),
+    ];
   });
 
-  /** Verde vivo: en cuanto cae una serie, el músculo deja de estar pendiente. */
+  /** Los que mueve el ejercicio de verdad: a color lleno en la silueta. */
   readonly musculosTrabajados = computed(() =>
     this.musculosSesion()
-      .filter((musculo) => musculo.hechas > 0)
-      .map((musculo) => musculo.region),
+      .filter((musculo) => musculo.principal && musculo.region)
+      .map((musculo) => musculo.region as Region),
   );
 
+  /** Los que acompañan: el mismo color, apagado. */
   readonly musculosPendientes = computed(() =>
     this.musculosSesion()
-      .filter((musculo) => musculo.hechas < musculo.totales)
-      .map((musculo) => musculo.region),
+      .filter((musculo) => !musculo.principal && musculo.region)
+      .map((musculo) => musculo.region as Region),
   );
 
   private regionesDe(ejercicio: AddedExercise): Set<Region> {
-    return aRegiones([ejercicio.exercise.target, ...(ejercicio.exercise.secondaryMuscles ?? [])]);
+    const { target, primaryMuscles, secondaryMuscles } = ejercicio.exercise;
+    return aRegiones([target, ...(primaryMuscles ?? []), ...(secondaryMuscles ?? [])]);
+  }
+
+  /**
+   * Sin `target` ni `primaryMuscles` no se queda todo en secundario.
+   *
+   * Las fichas que se crea uno en la galería solo rellenan la lista de
+   * músculos, sin decir cuál manda: ahí, lo que haya escrito es lo que trabaja
+   * el ejercicio, y pintarlo todo en apagado diría que no trabaja nada.
+   */
+  private principalesDe(ejercicio: AddedExercise) {
+    const { target, primaryMuscles, secondaryMuscles } = ejercicio.exercise;
+    const declarados = clasificar([target, ...(primaryMuscles ?? [])]);
+    if (declarados.regiones.size || declarados.sinMapear.length) return declarados;
+
+    return clasificar(secondaryMuscles ?? []);
+  }
+
+  private secundariosDe(ejercicio: AddedExercise) {
+    const { target, primaryMuscles, secondaryMuscles } = ejercicio.exercise;
+    const declarados = clasificar([target, ...(primaryMuscles ?? [])]);
+    if (!declarados.regiones.size && !declarados.sinMapear.length) {
+      return { regiones: new Set<Region>(), sinMapear: [] as string[] };
+    }
+
+    return clasificar(secondaryMuscles ?? []);
   }
 
   readonly calentamiento = this.draft.calentamiento;

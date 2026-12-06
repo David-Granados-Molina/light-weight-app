@@ -97,7 +97,7 @@
         <button
           type="button"
           class="ses-trabaja"
-          aria-label="Qué se trabaja en este entreno"
+          aria-label="Qué se trabaja en este ejercicio"
           (click)="musculosAbiertos.set(true)"
         >
           <app-mapa-muscular
@@ -725,34 +725,31 @@
 }
 
 @if (musculosAbiertos()) {
-  <app-hoja-inferior titulo="Qué se trabaja en este entreno" (cerrada)="cerrarMusculos()">
+  <app-hoja-inferior titulo="Qué se trabaja en este ejercicio" (cerrada)="cerrarMusculos()">
     <app-mapa-muscular [trabajados]="musculosTrabajados()" [pendientes]="musculosPendientes()" />
 
     <p class="leyenda" aria-hidden="true">
-      <span class="leyenda-punto punto-trabajado"></span> Ya trabajado
-      <span class="leyenda-punto punto-pendiente"></span> Por hacer
+      <span class="leyenda-punto punto-trabajado"></span> Principal
+      <span class="leyenda-punto punto-pendiente"></span> Secundario
     </p>
 
     @if (musculosSesion().length) {
+      <!-- Etiquetas y no barras: todos los músculos de un mismo ejercicio
+           llevan las mismas series, así que una barra por músculo pintaba siete
+           veces el mismo número. -->
       <ul class="musculos-lista">
-        @for (musculo of musculosSesion(); track musculo.region) {
-          <li class="musculo">
-            <span class="musculo-nombre">{{ musculo.etiqueta }}</span>
-            <!-- La barra repite lo que dice la cifra de al lado, así que no se
-                 anuncia: quien escucha la pantalla ya oye "2 de 11". -->
-            <span class="musculo-barra" aria-hidden="true">
-              <span
-                class="musculo-hecho"
-                [style.width.%]="(musculo.hechas / musculo.totales) * 100"
-              ></span>
-            </span>
-            <span class="musculo-cuenta">
-              {{ musculo.hechas }}/{{ musculo.totales }}
-              <span class="lw-sr-only">series</span>
-            </span>
+        @for (musculo of musculosSesion(); track musculo.clave) {
+          <li class="musculo-chip" [class.chip-principal]="musculo.principal">
+            {{ musculo.etiqueta }}
+            <span class="lw-sr-only">{{ musculo.principal ? 'principal' : 'secundario' }}</span>
           </li>
         }
       </ul>
+    } @else {
+      <p class="musculos-vacio">
+        Este ejercicio no tiene músculos apuntados. Se le pueden añadir desde su ficha en la
+        galería.
+      </p>
     }
   </app-hoja-inferior>
 }

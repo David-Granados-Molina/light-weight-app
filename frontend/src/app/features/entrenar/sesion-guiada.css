@@ -1185,7 +1185,7 @@ button.col-check.check-hecha {
 
 .musculos-lista {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--s-2);
   margin: var(--s-4) 0 0;
   padding: var(--s-4) 0 0;
@@ -1193,49 +1193,35 @@ button.col-check.check-hecha {
   list-style: none;
 }
 
-.musculo {
-  display: grid;
-  grid-template-columns: minmax(0, 8rem) 1fr auto;
-  align-items: center;
-  gap: var(--s-3);
-}
-
-.musculo-nombre {
-  overflow: hidden;
+/* El mismo par de colores que la silueta: el chip de un músculo y su músculo
+   pintado tienen que reconocerse a la primera. */
+.musculo-chip {
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--acento-pendiente);
+  border-radius: var(--r-full);
   color: var(--text-secondary);
   font-size: var(--t-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* El carril es el verde apagado de "por hacer", no un gris: la barra y la
-   silueta cuentan lo mismo y tienen que hablar el mismo idioma. */
-.musculo-barra {
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--acento-pendiente);
-  overflow: hidden;
+.musculo-chip.chip-principal {
+  border-color: var(--accent-solid);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
-.musculo-hecho {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent-solid);
-  transition: width var(--dur) var(--ease-out);
-}
-
-.musculo-cuenta {
+.musculos-vacio {
+  margin: var(--s-4) 0 0;
+  padding: var(--s-4) 0 0;
+  border-top: 1px solid var(--line);
   color: var(--text-muted);
-  font-size: var(--t-xs);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--t-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .serie,
   button.col-check,
-  .ses-progreso-hecho,
-  .musculo-hecho {
+  .ses-progreso-hecho {
     transition: none;
   }
 }
