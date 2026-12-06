@@ -214,6 +214,9 @@
             </svg>
             <p class="lw-empty-title">Ningún entreno con estos filtros</p>
             <p class="lw-empty-text">Prueba con otra categoría, otro periodo, o borra el texto de búsqueda.</p>
+            @if (hayFiltros()) {
+              <button type="button" class="lw-btn-secondary" (click)="quitarFiltros()">Quitar los filtros</button>
+            }
           </div>
         }
       </div>

@@ -84,7 +84,9 @@
                           <span class="diet-week-summary">{{ cell.summary }}</span>
                         }
                       } @else {
-                        <span class="diet-week-empty" aria-hidden="true">+</span>
+                        <svg class="diet-week-empty" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
                       }
                     </button>
                   </td>
@@ -241,7 +243,7 @@
           [value]="newShoppingName()" (input)="onNewShoppingName($event)" (keydown.enter)="addShoppingItem()" />
         <input class="lw-input diet-item-qty" type="text" placeholder="Cantidad" aria-label="Cantidad"
           [value]="newShoppingQuantity()" (input)="onNewShoppingQuantity($event)" (keydown.enter)="addShoppingItem()" />
-        <select class="lw-input diet-shopping-cat" aria-label="Categoría" (change)="onNewShoppingCategory($event)">
+        <select class="lw-select diet-shopping-cat" aria-label="Categoría" (change)="onNewShoppingCategory($event)">
           @for (category of shoppingCategories; track category) {
             <option [value]="category" [selected]="newShoppingCategory() === category">
               {{ shoppingCategoryLabel[category] }}

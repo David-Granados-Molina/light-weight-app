@@ -1,8 +1,8 @@
 <div class="lw-page dash">
   <header class="dash-head">
     <div class="dash-greeting">
-      <p class="dash-today">{{ todayLabel }}</p>
       <h1 class="lw-title">Hola, {{ userName() }}</h1>
+      <p class="dash-today">{{ todayLabel }}</p>
     </div>
     <a routerLink="/perfil" class="dash-avatar" aria-label="Ir a tu perfil">
       <app-avatar [avatarId]="avatarId()" [fallback]="userName().charAt(0)" />

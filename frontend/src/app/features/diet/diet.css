@@ -125,8 +125,6 @@
 
 .diet-week-empty {
   color: var(--text-muted);
-  font-size: var(--t-lead);
-  line-height: 1;
 }
 
 .diet-week-clear {

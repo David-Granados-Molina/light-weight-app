@@ -64,7 +64,7 @@
      esquina redondeada. */
   padding: var(--s-3);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--line-strong);
+  border-left-style: solid;
   border-radius: var(--r-md);
   background: var(--surface);
   overflow: hidden;
@@ -107,7 +107,7 @@
    vienen sobre fondo claro y sobre un plano oscuro se recortan en un cuadrado
    sucio. Vacío, ese blanco sería una mancha. */
 .gal-thumb.has-image {
-  background: #ffffff;
+  background: var(--avatar-canvas);
   cursor: zoom-in;
 }
 
@@ -140,7 +140,7 @@
   gap: var(--s-2);
   font-size: var(--t-label);
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -170,22 +170,10 @@
   position: absolute;
   top: var(--s-2);
   right: var(--s-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: transparent;
   color: var(--text-muted);
-  transition:
-    background var(--dur) var(--ease-out),
-    color var(--dur) var(--ease-out);
 }
 
-.gal-card-delete:hover {
-  background: var(--surface-hover);
+.gal-card-delete:hover:not(:disabled) {
   color: var(--color-negative);
 }
 
@@ -289,7 +277,7 @@
 }
 
 .gal-image-preview.has-image {
-  background: #ffffff;
+  background: var(--avatar-canvas);
   padding: 0;
   cursor: zoom-in;
 }
@@ -353,7 +341,7 @@
   height: 132px;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  background: #ffffff;
+  background: var(--avatar-canvas);
   overflow: hidden;
   transition: border-color var(--dur) var(--ease-out);
 }
@@ -399,9 +387,27 @@
   font: inherit;
   font-size: var(--t-sm);
   cursor: pointer;
+  transition:
+    background var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out);
+}
+
+.gal-more:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.gal-more:active:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-text);
 }
 
 .gal-more:disabled {
-  opacity: 0.6;
-  cursor: default;
+  background: var(--surface-raised);
+  border-color: var(--line);
+  color: var(--text-muted);
+  cursor: not-allowed;
 }

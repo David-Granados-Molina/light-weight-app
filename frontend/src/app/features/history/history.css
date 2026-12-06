@@ -183,7 +183,7 @@
 }
 
 .row-action.is-danger:hover {
-  background: rgb(248 113 113 / 10%);
+  background: color-mix(in srgb, var(--color-negative) 10%, transparent);
 }
 
 /* --- Detalle desplegado -------------------------------------------------------- */

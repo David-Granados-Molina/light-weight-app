@@ -156,7 +156,7 @@
           @for (item of exercises(); track item.exerciseId; let i = $index) {
             <article class="lw-card lw-spine rf-row" cdkDrag [style.border-left-color]="categoryColor[item.exercise.category]">
               <div class="rf-row-head">
-                <button type="button" class="rf-drag" cdkDragHandle aria-label="Arrastrar para reordenar">
+                <button type="button" class="lw-icon-btn rf-drag" cdkDragHandle aria-label="Arrastrar para reordenar">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" />
                     <circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" />

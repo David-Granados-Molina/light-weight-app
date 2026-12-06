@@ -489,7 +489,7 @@
 }
 
 .ex-action.is-danger:hover {
-  border-color: rgb(248 113 113 / 45%);
+  border-color: color-mix(in srgb, var(--color-negative) 45%, transparent);
   color: var(--color-negative);
 }
 
@@ -637,7 +637,7 @@
   color: var(--text-secondary);
   font-size: var(--t-sm);
   font-weight: 650;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   transition:
     background var(--dur) var(--ease-out),

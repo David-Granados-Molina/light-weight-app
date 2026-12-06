@@ -34,7 +34,7 @@
   width: 100%;
   max-height: 72dvh;
   object-fit: contain;
-  background: #ffffff;
+  background: var(--avatar-canvas);
 }
 
 .lightbox-credit {

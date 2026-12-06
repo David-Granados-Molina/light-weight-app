@@ -23,7 +23,7 @@
   min-width: 0;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .rf-grid {
     grid-template-columns: 320px minmax(0, 1fr);
     gap: var(--s-8);
@@ -104,23 +104,10 @@
 }
 
 .rf-drag {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
   margin-left: -6px;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: transparent;
   color: var(--text-muted);
   cursor: grab;
   touch-action: none;
-  transition: color var(--dur) var(--ease-out);
-}
-
-.rf-drag:hover {
-  color: var(--text-secondary);
 }
 
 .rf-drag:active {

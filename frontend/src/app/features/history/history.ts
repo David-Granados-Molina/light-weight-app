@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -8,7 +16,12 @@ import { WorkoutDraftStore } from '../../core/services/workout-draft.store';
 import { Category } from '../../core/models/exercise.model';
 import { SessionExercise, WorkoutSession } from '../../core/models/session.model';
 import { CATEGORY_COLOR, CATEGORY_LABEL, sessionTypeLabel } from '../../core/models/labels';
-import { dayPhrase, effectiveInputType, formatSets, relativeDayLabel } from '../../core/utils/format';
+import {
+  dayPhrase,
+  effectiveInputType,
+  formatSets,
+  relativeDayLabel,
+} from '../../core/utils/format';
 import { workoutShareText } from '../../core/utils/share';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 
@@ -135,9 +148,23 @@ export class History {
     this.expandedId.update((current) => (current === id ? null : id));
   }
 
+  /** Si hay algo que quitar, el vacío puede ofrecer el botón que lo quita. */
+  readonly hayFiltros = computed(
+    () => this.filter() !== 'todos' || this.dateMode() !== 'todos' || this.search().trim() !== '',
+  );
+
+  quitarFiltros(): void {
+    this.filter.set('todos');
+    this.dateMode.set('todos');
+    this.search.set('');
+  }
+
   readonly copiedId = signal<string | null>(null);
 
-  async copyRow(row: { id: string; date: string; exercises: SessionExercise[] }, event: Event): Promise<void> {
+  async copyRow(
+    row: { id: string; date: string; exercises: SessionExercise[] },
+    event: Event,
+  ): Promise<void> {
     event.stopPropagation();
     try {
       await navigator.clipboard.writeText(workoutShareText(row.date, row.exercises));
@@ -239,7 +266,9 @@ export class History {
     offset?: number;
   }) {
     const targetUserId = this.targetUserId();
-    return targetUserId ? this.adminService.getSessions(targetUserId, params) : this.sessionService.getAll(params);
+    return targetUserId
+      ? this.adminService.getSessions(targetUserId, params)
+      : this.sessionService.getAll(params);
   }
 
   private loadChunk(isFirst: boolean): void {

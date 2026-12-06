@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Observable, map } from 'rxjs';
@@ -7,6 +16,7 @@ import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ProgressService } from '../../core/services/progress.service';
 import { RoutineService } from '../../core/services/routine.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { Routine } from '../../core/models/routine.model';
 import {
   ProgressData,
@@ -18,57 +28,23 @@ import {
 } from '../../core/models/progress.model';
 import { Exercise } from '../../core/models/exercise.model';
 import { CATEGORY_COLOR, INPUT_TYPE_UNIT } from '../../core/models/labels';
-import { effectiveInputType, formatNumber, formatSet, relativeDayLabel, shortDateLabel } from '../../core/utils/format';
-import { ExerciseLoader } from '../../shared/components/exercise-loader/exercise-loader';
+import {
+  effectiveInputType,
+  formatNumber,
+  formatSet,
+  relativeDayLabel,
+  shortDateLabel,
+} from '../../core/utils/format';
+import { leerPaleta, PaletaGrafica } from '../../core/utils/paleta-grafica';
 import { ExercisePicker } from '../../shared/components/exercise-picker/exercise-picker';
 import { RoutineSelect } from '../../shared/components/routine-select/routine-select';
 
-
-/**
- * Valores del sistema de diseño que Chart.js necesita como literales: pinta
- * sobre canvas y no resuelve variables CSS. Se mantienen sincronizados a mano
- * con los tokens de `styles.css`.
- */
 const CHART_FONT = 'Archivo, system-ui, sans-serif';
-const SURFACE = '#101319';
-const SURFACE_RAISED = '#161A22';
-const LINE = 'rgba(255, 255, 255, 0.07)';
-const LINE_STRONG = 'rgba(255, 255, 255, 0.13)';
-const TEXT = '#F1F3F7';
-const TEXT_SECONDARY = '#98A0AE';
-const TEXT_MUTED = '#666E7C';
-const DEFAULT_ACCENT = '#ffbf00';
 const CHART_GRADIENT_HEIGHT = 220;
-const MIN_ACCENT_LIGHTNESS = 0.62;
-
-/**
- * Sube la luminosidad de un color hasta un mínimo legible sobre fondo oscuro,
- * conservando su tono y su saturación. Es el equivalente en TypeScript de la
- * derivación `--accent-solid` que hace CSS con sintaxis de color relativa.
- */
-function liftLightness(hex: string): [number, number, number] {
-  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!match) return liftLightness(DEFAULT_ACCENT);
-
-  const int = parseInt(match[1], 16);
-  const r = ((int >> 16) & 255) / 255;
-  const g = ((int >> 8) & 255) / 255;
-  const b = (int & 255) / 255;
-
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (l >= MIN_ACCENT_LIGHTNESS) return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
-
-  // Interpolación hacia el blanco: mantiene el tono y solo aclara.
-  const t = (MIN_ACCENT_LIGHTNESS - l) / (1 - l);
-  const lift = (c: number) => Math.round((c + (1 - c) * t) * 255);
-  return [lift(r), lift(g), lift(b)];
-}
 
 @Component({
   selector: 'app-progress',
-  imports: [ChartModule, ExerciseLoader, ExercisePicker, RoutineSelect, RouterLink],
+  imports: [ChartModule, ExercisePicker, RoutineSelect, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './progress.html',
   styleUrl: './progress.css',
@@ -79,15 +55,19 @@ export class Progress {
   private readonly adminService = inject(AdminService);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
+  private readonly document = inject(DOCUMENT);
+  private readonly theme = inject(ThemeService);
 
   /**
-   * Chart.js pinta sobre canvas y no entiende variables CSS, así que el color de
-   * la línea se calcula aquí a partir del tema del usuario aplicando la misma
-   * regla que `--accent-solid` en CSS: se conserva el tono y se le impone un
-   * suelo de luminosidad. Sin esto los cuatro temas oscuros (rojo, azul, morado,
-   * verde) dibujaban una línea casi invisible sobre el fondo.
+   * Los colores de la gráfica, leídos de la hoja de estilos cada vez que cambia
+   * el tema o el acento del usuario. CSS ya sabe aclarar el acento en oscuro y
+   * oscurecerlo en claro; aquí solo se le pregunta el resultado.
    */
-  private readonly accentRgb = computed(() => liftLightness(this.auth.currentUser()?.themeColor ?? DEFAULT_ACCENT));
+  private readonly paleta = computed<PaletaGrafica>(() => {
+    this.theme.resolved();
+    this.auth.currentUser()?.themeColor;
+    return leerPaleta(this.document);
+  });
 
   readonly targetUserId = toSignal(this.route.paramMap.pipe(map((p) => p.get('userId'))), {
     initialValue: this.route.snapshot.paramMap.get('userId'),
@@ -168,7 +148,8 @@ export class Progress {
       if (session.totalReps) partes.push(`${session.totalReps} reps`);
       if (session.volume) partes.push(`volumen ${formatNumber(session.volume)} kg`);
     } else if (inputType === 'tiempo' || inputType === 'min' || inputType === 'emom') {
-      if (session.totalTime) partes.push(`${formatNumber(session.totalTime)} ${inputType === 'min' ? 'min' : 's'}`);
+      if (session.totalTime)
+        partes.push(`${formatNumber(session.totalTime)} ${inputType === 'min' ? 'min' : 's'}`);
       if (session.totalReps) partes.push(`${session.totalReps} reps`);
     } else {
       if (session.totalReps) partes.push(`${session.totalReps} reps`);
@@ -188,7 +169,9 @@ export class Progress {
     this.loading.set(true);
     this.data.set(null);
     const targetUserId = this.targetUserId();
-    const routines$ = targetUserId ? this.adminService.getRoutines(targetUserId) : this.routineService.getAll();
+    const routines$ = targetUserId
+      ? this.adminService.getRoutines(targetUserId)
+      : this.routineService.getAll();
     routines$.subscribe({
       next: (routines) => {
         this.routines.set(routines);
@@ -262,7 +245,8 @@ export class Progress {
   }
 
   itemChartData(item: RoutineProgressItem) {
-    const [r, g, b] = this.accentRgb();
+    const paleta = this.paleta();
+    const [r, g, b] = paleta.acento;
     const color = `rgb(${r}, ${g}, ${b})`;
     const points = this.getFilteredPoints(item);
     return {
@@ -285,7 +269,7 @@ export class Progress {
           pointHoverRadius: 5,
           pointHitRadius: 14,
           pointBackgroundColor: color,
-          pointBorderColor: SURFACE,
+          pointBorderColor: paleta.superficie,
           pointBorderWidth: 2,
         },
       ],
@@ -293,6 +277,7 @@ export class Progress {
   }
 
   itemChartOptions(item: RoutineProgressItem) {
+    const paleta = this.paleta();
     const unit = INPUT_TYPE_UNIT[item.exercise.inputType];
     const points = this.getFilteredPoints(item);
     return {
@@ -302,11 +287,11 @@ export class Progress {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: SURFACE_RAISED,
-          borderColor: LINE_STRONG,
+          backgroundColor: paleta.superficieElevada,
+          borderColor: paleta.lineaFuerte,
           borderWidth: 1,
-          titleColor: TEXT_SECONDARY,
-          bodyColor: TEXT,
+          titleColor: paleta.textoSecundario,
+          bodyColor: paleta.texto,
           padding: 10,
           cornerRadius: 8,
           displayColors: false,
@@ -324,13 +309,22 @@ export class Progress {
       scales: {
         x: {
           grid: { display: false },
-          border: { color: LINE },
-          ticks: { color: TEXT_MUTED, font: { family: CHART_FONT, size: 10 }, maxRotation: 0, autoSkipPadding: 16 },
+          border: { color: paleta.linea },
+          ticks: {
+            color: paleta.textoApagado,
+            font: { family: CHART_FONT, size: 10 },
+            maxRotation: 0,
+            autoSkipPadding: 16,
+          },
         },
         y: {
-          grid: { color: LINE },
+          grid: { color: paleta.linea },
           border: { display: false },
-          ticks: { color: TEXT_MUTED, font: { family: CHART_FONT, size: 10 }, maxTicksLimit: 5 },
+          ticks: {
+            color: paleta.textoApagado,
+            font: { family: CHART_FONT, size: 10 },
+            maxTicksLimit: 5,
+          },
         },
       },
     };
@@ -344,7 +338,10 @@ export class Progress {
   }
 
   private computePr(points: ProgressPoint[]): ProgressStat {
-    return points.reduce<ProgressStat>((acc, p) => (p.value > acc.value ? p : acc), { value: 0, reps: null });
+    return points.reduce<ProgressStat>((acc, p) => (p.value > acc.value ? p : acc), {
+      value: 0,
+      reps: null,
+    });
   }
 
   private computeActual(points: ProgressPoint[]): ProgressStat {

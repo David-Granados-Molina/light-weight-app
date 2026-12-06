@@ -96,9 +96,13 @@
   color: var(--text);
 }
 
+/* Seleccionado como un chip —fondo tenue y texto de acento—, no en acento
+   sólido. En la misma vista conviven los dos controles y "esto es lo elegido"
+   tiene que dibujarse igual en ambos. */
 .prof-mode-btn.is-active {
-  background: var(--accent-solid);
-  color: var(--accent-ink);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 
 /* --- Desplegables -------------------------------------------------------------- */

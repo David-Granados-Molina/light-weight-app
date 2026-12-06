@@ -33,7 +33,13 @@
 
   @if (modo() === 'rutina') {
     @if (loading() && !data()) {
-      <app-exercise-loader text="Cargando tu progreso…" />
+      <!-- Esqueleto, no el monigote: el monigote está reservado a los bloqueos
+           de pantalla completa (entrar, guardar). Aquí lo que llega es una
+           lista de tarjetas y el hueco ya tiene la forma de lo que viene. -->
+      <div class="prog-grid" aria-busy="true">
+        <div class="lw-skel prog-skel"></div>
+        <div class="lw-skel prog-skel"></div>
+      </div>
     } @else if (!routines().length) {
       <div class="lw-empty">
         <svg class="lw-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -91,7 +97,9 @@
     </div>
 
     @if (loadingExercise()) {
-      <app-exercise-loader text="Cargando el progreso del ejercicio…" />
+      <div class="prog-grid" aria-busy="true">
+        <div class="lw-skel prog-skel"></div>
+      </div>
     } @else if (!exerciseData()) {
       <div class="lw-empty prog-empty">
         <svg class="lw-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

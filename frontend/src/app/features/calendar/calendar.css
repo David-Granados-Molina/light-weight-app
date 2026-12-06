@@ -7,7 +7,7 @@
   gap: var(--s-5);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .cal-grid {
     grid-template-columns: minmax(0, 1fr) 340px;
     gap: var(--s-8);
@@ -88,7 +88,7 @@
   color: var(--text);
 }
 
-.cal-day.has-data:hover {
+.cal-day:hover:not(.is-selected) {
   background: var(--surface-hover);
 }
 
@@ -138,7 +138,7 @@
   min-width: 0;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .cal-detail {
     position: sticky;
     top: var(--s-8);
@@ -208,4 +208,23 @@
 
 .cal-hint {
   padding: var(--s-8) var(--s-4);
+}
+
+/* --- Esqueleto del panel del día ------------------------------------------ */
+
+.cal-detail-skel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.cal-skel-title {
+  height: 22px;
+  width: 55%;
+  border-radius: var(--r-xs);
+}
+
+.cal-skel-card {
+  height: 112px;
+  border-radius: var(--r-md);
 }

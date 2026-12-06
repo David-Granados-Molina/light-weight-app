@@ -45,24 +45,16 @@
   min-width: 0;
 }
 
+/* Sin parpadeo. La animación se reserva a los cambios de estado, y esta barra
+   acompaña al usuario por toda la aplicación: un punto latiendo ahí para
+   siempre es un reclamo permanente, no un aviso. El punto ya dice lo que tiene
+   que decir estando encendido. */
 .console-pulse {
   width: 8px;
   height: 8px;
   border-radius: var(--r-full);
   background: var(--accent-solid);
   flex-shrink: 0;
-  animation: console-pulse 2.4s var(--ease-out) infinite;
-}
-
-@keyframes console-pulse {
-  0%,
-  70%,
-  100% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 0.35;
-  }
 }
 
 .console-head-text {
@@ -171,7 +163,6 @@
     from {
       opacity: 0;
       transform: translateY(16px) scale(0.98);
-      filter: blur(4px);
     }
   }
 
