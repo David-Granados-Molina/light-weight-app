@@ -160,6 +160,19 @@
         <h2 class="lw-label">Cuenta</h2>
 
         <!-- Ya no hay contraseña que cambiar: se entra con un código enviado al email. -->
+        <!-- La galería salió de la barra de navegación cuando cada ejercicio
+             del entreno pasó a traer su propia ficha. Sigue siendo el único
+             sitio donde se crea un ejercicio propio o se le cambia la foto,
+             así que entra por aquí. -->
+        <div class="prof-rows">
+          <a routerLink="/galeria" class="prof-row">
+            <span>Mis ejercicios</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </a>
+        </div>
+
         @if (isAdmin()) {
           <div class="prof-rows">
             <a routerLink="/dieta" class="prof-row">
