@@ -3,7 +3,8 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { SessionService } from '../../core/services/session.service';
-import { WorkoutDraftStore } from '../../core/services/workout-draft.store';
+import { WorkoutDraftStore } from '../../core/services/workout-draft.store';
+import { RepetirEntreno } from '../../core/services/repetir-entreno';
 import { DashboardSummary, RecentSession, WeekBar } from '../../core/models/dashboard.model';
 import { CategoryTag } from '../../shared/components/category-tag/category-tag';
 import { AppAvatar } from '../../shared/components/avatar/avatar';
@@ -65,6 +66,7 @@ export class Dashboard {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly draft = inject(WorkoutDraftStore);
+  private readonly repetirEntreno = inject(RepetirEntreno);
 
   readonly userName = computed(() => this.authService.currentUser()?.name ?? '');
   readonly avatarId = computed(() => this.authService.currentUser()?.avatarUrl ?? null);
@@ -110,6 +112,33 @@ export class Dashboard {
       letter: dayLetter(i),
     })),
   );
+
+  readonly repetirTarget = signal<{ id: string; when: string } | null>(null);
+
+  /** Repetir hoy ese entreno; si hay uno a medias, se avisa de lo que se pierde. */
+  pedirRepetir(id: string, evento: Event): void {
+    evento.preventDefault();
+    evento.stopPropagation();
+
+    const entreno = this.recent().find((s) => s.id === id);
+    if (!entreno) return;
+
+    if (this.repetirEntreno.hayEntrenoAMedias()) {
+      this.repetirTarget.set({ id, when: dayPhrase(entreno.date) });
+      return;
+    }
+
+    this.repetirEntreno.repetir(entreno);
+  }
+
+  confirmarRepetir(): void {
+    const target = this.repetirTarget();
+    this.repetirTarget.set(null);
+    if (!target) return;
+
+    const entreno = this.recent().find((s) => s.id === target.id);
+    if (entreno) this.repetirEntreno.repetir(entreno);
+  }
 
   toggleExpand(id: string): void {
     this.expandedId.update((current) => (current === id ? null : id));

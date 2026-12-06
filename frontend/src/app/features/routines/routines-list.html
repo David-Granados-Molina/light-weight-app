@@ -2,7 +2,16 @@
   <header class="rt-head">
     <h1 class="lw-title">Rutinas</h1>
     <a routerLink="/rutinas/nueva" class="lw-btn-primary rt-new">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
         <path d="M12 5v14M5 12h14" />
       </svg>
       Nueva rutina
@@ -26,14 +35,35 @@
         </div>
       }
 
-      <div class="sheet-rows">
+      <div class="sheet-rows" cdkDropList (cdkDropListDropped)="mover($event)">
         @for (r of rows(); track r.id) {
-          <article class="sheet-row">
+          <article class="sheet-row" cdkDrag>
+            <!-- Se arrastra por el asa y no por la fila entera: la fila es un
+                 enlace, y al deslizar la lista con el dedo se abría la rutina
+                 que hubiera debajo. -->
+            <span class="rt-asa" cdkDragHandle [attr.aria-label]="'Mover ' + r.name">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <circle cx="9" cy="6" r="1.6" />
+                <circle cx="15" cy="6" r="1.6" />
+                <circle cx="9" cy="12" r="1.6" />
+                <circle cx="15" cy="12" r="1.6" />
+                <circle cx="9" cy="18" r="1.6" />
+                <circle cx="15" cy="18" r="1.6" />
+              </svg>
+            </span>
+
             <a [routerLink]="['/rutinas', r.id]" class="row-main">
               <span class="cell-name">{{ r.name }}</span>
 
               <span class="cell-cat" [style.color]="categoryColor[r.category]">
-                <span class="lw-dot" [style.background]="categoryColor[r.category]"></span>{{ categoryLabel[r.category] }}
+                <span class="lw-dot" [style.background]="categoryColor[r.category]"></span
+                >{{ categoryLabel[r.category] }}
               </span>
 
               <span class="cell-list">{{ r.exercisesText }}</span>
@@ -49,11 +79,31 @@
                 (click)="copyToClipboard(r.id, $event)"
               >
                 @if (copiedId() === r.id) {
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
                     <path d="M5 13l4 4L19 7" />
                   </svg>
                 } @else {
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
                     <rect x="9" y="9" width="11" height="11" rx="2" />
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                   </svg>
@@ -67,7 +117,17 @@
                   [attr.aria-label]="'Copiar la rutina ' + r.name + ' a otra cuenta'"
                   (click)="askCopy(r.id, r.name, $event)"
                 >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                     <circle cx="9" cy="7" r="4" />
                     <path d="M19 8v6M22 11h-6" />
@@ -81,21 +141,44 @@
                 [attr.aria-label]="'Eliminar la rutina ' + r.name"
                 (click)="askDeleteRoutine(r.id, $event)"
               >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
+                  />
                 </svg>
               </button>
             </div>
           </article>
         } @empty {
           <div class="sheet-empty">
-            <svg class="lw-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              class="lw-empty-icon"
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M6 4v16M18 4v16M3 9h6M15 9h6M3 15h6M15 15h6" />
             </svg>
             <p class="lw-empty-title">Todavía no tienes rutinas</p>
             <p class="lw-empty-text">
-              Una rutina es la plantilla de un entreno: sus ejercicios, sus series y sus repeticiones objetivo. Al
-              registrar podrás cargarla y solo rellenar lo que hiciste.
+              Una rutina es la plantilla de un entreno: sus ejercicios, sus series y sus
+              repeticiones objetivo. Al registrar podrás cargarla y solo rellenar lo que hiciste.
             </p>
             <a routerLink="/rutinas/nueva" class="lw-btn-secondary">Crear la primera</a>
           </div>

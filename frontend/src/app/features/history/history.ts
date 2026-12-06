@@ -13,6 +13,7 @@ import { map } from 'rxjs';
 import { AdminService } from '../../core/services/admin.service';
 import { SessionService } from '../../core/services/session.service';
 import { WorkoutDraftStore } from '../../core/services/workout-draft.store';
+import { RepetirEntreno } from '../../core/services/repetir-entreno';
 import { Category } from '../../core/models/exercise.model';
 import { SessionExercise, WorkoutSession } from '../../core/models/session.model';
 import { CATEGORY_COLOR, CATEGORY_LABEL, sessionTypeLabel } from '../../core/models/labels';
@@ -65,6 +66,7 @@ export class History {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly draft = inject(WorkoutDraftStore);
+  private readonly repetirEntreno = inject(RepetirEntreno);
 
   readonly targetUserId = toSignal(this.route.paramMap.pipe(map((p) => p.get('userId'))), {
     initialValue: this.route.snapshot.paramMap.get('userId'),
@@ -118,6 +120,38 @@ export class History {
     const current = new Date().getFullYear();
     return Array.from({ length: 6 }, (_, i) => current - i);
   });
+
+  readonly repetirTarget = signal<{ id: string; when: string } | null>(null);
+
+  /**
+   * Repetir hoy ese entreno. Si hay uno a medias se pregunta antes, porque
+   * cargar este se lleva por delante lo que haya sin guardar.
+   */
+  pedirRepetir(id: string, evento: Event): void {
+    evento.preventDefault();
+    evento.stopPropagation();
+
+    const fila = this.rows().find((r) => r.id === id);
+    if (!fila) return;
+
+    if (this.repetirEntreno.hayEntrenoAMedias()) {
+      this.repetirTarget.set({ id, when: fila.when });
+      return;
+    }
+
+    this.arrancarRepeticion(id);
+  }
+
+  confirmarRepetir(): void {
+    const target = this.repetirTarget();
+    this.repetirTarget.set(null);
+    if (target) this.arrancarRepeticion(target.id);
+  }
+
+  private arrancarRepeticion(id: string): void {
+    const entreno = this.sessions().find((s) => s.id === id);
+    if (entreno) this.repetirEntreno.repetir(entreno);
+  }
 
   readonly rows = computed(() =>
     this.sessions().map((s) => ({

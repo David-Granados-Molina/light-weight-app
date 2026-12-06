@@ -1,3 +1,10 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -10,7 +17,7 @@ import { RoutineCopyDialog } from '../../shared/components/routine-copy-dialog/r
 
 @Component({
   selector: 'app-routines-list',
-  imports: [RouterLink, ConfirmDialog, RoutineCopyDialog],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, RouterLink, ConfirmDialog, RoutineCopyDialog],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './routines-list.html',
   styleUrl: './routines-list.css',
@@ -30,6 +37,30 @@ export class RoutinesList {
   readonly copyTarget = signal<{ id: string; name: string } | null>(null);
 
   readonly copiedId = signal<string | null>(null);
+
+  /**
+   * Mover una rutina de sitio.
+   *
+   * La lista se reordena en pantalla antes de que conteste el servidor: soltar
+   * y ver la fila volver a su hueco mientras viaja la petición se lee como que
+   * no ha funcionado. Si falla de verdad, se recarga y vuelve a verse el orden
+   * que hay guardado.
+   */
+  mover(evento: CdkDragDrop<unknown>): void {
+    if (evento.previousIndex === evento.currentIndex) return;
+
+    const ordenadas = [...this.routines()];
+    moveItemInArray(ordenadas, evento.previousIndex, evento.currentIndex);
+    this.routines.set(ordenadas);
+
+    this.routineService.reordenar(ordenadas.map((r) => r.id)).subscribe({
+      error: () =>
+        this.routineService.todas.refrescar().subscribe({
+          next: (guardadas) => this.routines.set(guardadas),
+          error: () => undefined,
+        }),
+    });
+  }
 
   async copyToClipboard(id: string, event: Event): Promise<void> {
     event.preventDefault();

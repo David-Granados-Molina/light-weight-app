@@ -133,7 +133,44 @@ routinesRouter.get('/', asyncHandler(async (req, res) => {
   const userId = req.userId!;
   const routines = await prisma.routine.findMany({
     where: { userId },
-    orderBy: { createdAt: 'asc' },
+    // La fecha de creación como desempate: las rutinas recién creadas nacen
+    // todas con el mismo cero hasta que alguien las ordena a mano.
+    orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+    include,
+  });
+  res.json(routines);
+}));
+
+const ordenSchema = z.object({ ids: z.array(z.string()).min(1).max(200) });
+
+/**
+ * PUT /api/routines/orden -> coloca las rutinas en el orden que se le pase
+ *
+ * Va antes que `/:id` a propósito: si no, Express leería "orden" como el id de
+ * una rutina y esto nunca se ejecutaría.
+ *
+ * Solo se reordenan las que son de quien lo pide. Lo que no venga en la lista
+ * se queda detrás, por si el móvil manda un orden hecho con una lista vieja y
+ * mientras tanto se ha creado una rutina en otro sitio.
+ */
+routinesRouter.put('/orden', asyncHandler(async (req, res) => {
+  const userId = req.userId!;
+  const parsed = ordenSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Orden no válido' });
+
+  const suyas = await prisma.routine.findMany({ where: { userId }, select: { id: true } });
+  const propias = new Set(suyas.map((r) => r.id));
+  const ids = parsed.data.ids.filter((id) => propias.has(id));
+
+  await prisma.$transaction(
+    ids.map((id, posicion) =>
+      prisma.routine.update({ where: { id }, data: { order: posicion } }),
+    ),
+  );
+
+  const routines = await prisma.routine.findMany({
+    where: { userId },
+    orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
     include,
   });
   res.json(routines);

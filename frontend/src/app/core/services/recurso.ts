@@ -61,6 +61,18 @@ export class Recurso<T> {
   }
 
   /**
+   * Guarda un valor que ya se sabe bueno, sin pedirlo.
+   *
+   * Para cuando el servidor devuelve la lista entera al modificarla: ya está
+   * aquí, y volver a pedirla solo para guardarla sería un viaje de más.
+   */
+  poner(valor: T): void {
+    this.guardado.set(valor);
+    this.traidoEn = Date.now();
+    this.enVuelo = null;
+  }
+
+  /**
    * Lo guardado deja de valer, pero no se borra: la pantalla sigue pintando lo
    * de antes mientras llega lo nuevo, en vez de parpadear a vacío.
    */

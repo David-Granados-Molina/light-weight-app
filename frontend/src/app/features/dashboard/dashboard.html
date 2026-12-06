@@ -129,6 +129,18 @@
                   <div class="dash-session-actions">
                     <button
                       type="button"
+                      class="dash-session-action is-repetir"
+                      [attr.aria-label]="'Hacer hoy el mismo entreno del ' + relativeDayLabel(s.date)"
+                      (click)="pedirRepetir(s.id, $event)"
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 10a8 8 0 0 1 13.5-4L20 8M20 4v4h-4" />
+                        <path d="M20 14a8 8 0 0 1-13.5 4L4 16M4 20v-4h4" />
+                      </svg>
+                      <span class="dash-session-action-text">Repetir</span>
+                    </button>
+                    <button
+                      type="button"
                       class="dash-session-action"
                       [attr.aria-label]="'Copiar el entreno del ' + relativeDayLabel(s.date) + ' al portapapeles'"
                       (click)="copySession(s, $event)"
@@ -204,6 +216,19 @@
     </div>
   }
 </div>
+
+@if (repetirTarget(); as target) {
+  <app-confirm-dialog
+    title="Tienes un entreno a medias"
+    [message]="
+      'Si repites el de ' + target.when + ', lo que llevas apuntado sin guardar se pierde.'
+    "
+    confirmText="Repetir ese"
+    cancelText="Seguir con el mío"
+    (confirmed)="confirmarRepetir()"
+    (cancelled)="repetirTarget.set(null)"
+  />
+}
 
 @if (deleteTarget(); as target) {
   @if (deleteError()) {

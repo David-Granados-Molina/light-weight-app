@@ -270,6 +270,17 @@
     color var(--dur) var(--ease-out);
 }
 
+/* La acción que se busca en una fila del historial es repetir el entreno: va
+   la primera y con el color del acento, para no tener que leer las tres. */
+.dash-session-action.is-repetir {
+  color: var(--accent-text);
+}
+
+.dash-session-action.is-repetir:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
 .dash-session-action:hover {
   background: var(--surface-hover);
   color: var(--text);

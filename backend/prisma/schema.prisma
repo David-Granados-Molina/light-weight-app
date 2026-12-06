@@ -304,6 +304,9 @@ model Routine {
   warmupDescription String?
   warmupVideoUrl    String?
   createdAt         DateTime          @default(now())
+  /// En qué orden las ve su dueño. Las rutinas salían por fecha de creación, y
+  /// la que más se usa no tiene por qué ser la más vieja ni la más nueva.
+  order             Int               @default(0)
   exercises         RoutineExercise[]
   sessions          WorkoutSession[]
 }

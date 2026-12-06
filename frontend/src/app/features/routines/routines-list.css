@@ -48,12 +48,47 @@
 
 /* --- Fila: presentación móvil -------------------------------------------------- */
 
+/* --- Asa de arrastrar ---------------------------------------------------- */
+
+.rt-asa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.rt-asa:active {
+  cursor: grabbing;
+}
+
+/* Mientras una fila viaja, la que deja atrás es un hueco y no un salto seco. */
+.cdk-drag-placeholder {
+  opacity: 0.25;
+}
+
+.cdk-drag-preview {
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-3);
+}
+
+.sheet-rows.cdk-drop-list-dragging .sheet-row:not(.cdk-drag-placeholder) {
+  transition: transform 180ms cubic-bezier(0, 0, 0.2, 1);
+}
+
 .row-main {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
   width: 100%;
-  padding: var(--s-4) 116px var(--s-4) var(--s-4);
+  padding: var(--s-4) 116px var(--s-4) 34px;
   transition: background var(--dur) var(--ease-out);
 }
 
@@ -139,7 +174,7 @@
   }
 
   .sheet-cols {
-    padding: var(--s-3) 124px var(--s-3) var(--s-5);
+    padding: var(--s-3) 124px var(--s-3) 38px;
     border-bottom: 1px solid var(--line-strong);
     background: var(--chrome);
     font-size: var(--t-label);
@@ -150,7 +185,7 @@
   }
 
   .row-main {
-    padding: var(--s-3) 124px var(--s-3) var(--s-5);
+    padding: var(--s-3) 124px var(--s-3) 38px;
     min-height: 60px;
   }
 
