@@ -4,6 +4,11 @@ export function formatNumber(value: number): string {
   return value.toLocaleString('es-ES', { maximumFractionDigits: 1 });
 }
 
+/** "202,5 kg", con la coma y el espacio que se escriben en español. */
+function kilos(peso: number): string {
+  return `${formatNumber(peso)} kg`;
+}
+
 interface HasInputTypeOverride {
   inputTypeOverride?: InputType | null;
   exercise: { inputType: InputType };
@@ -20,7 +25,7 @@ interface SetLike {
   time?: number | null;
 }
 
-/** "20kg×8", "12 reps", "45s", "30min" o "8'· 4 reps" según el tipo de serie. */
+/** "20 kg×8", "12 reps", "45s", "30min" o "8'· 4 reps" según el tipo de serie. */
 export function formatSet(s: SetLike, inputType?: InputType): string {
   if (inputType === 'emom') return `${s.time ?? 0}' · ${s.reps ?? 0} reps`;
   if (inputType === 'min') {
@@ -30,15 +35,15 @@ export function formatSet(s: SetLike, inputType?: InputType): string {
     return h > 0 ? (m > 0 ? `${h}h ${m}min` : `${h}h`) : `${m}min`;
   }
   if (s.time !== null && s.time !== undefined) {
-    const weightPrefix = s.weight !== null && s.weight !== undefined && s.weight > 0 ? `${s.weight}kg×` : '';
+    const weightPrefix = s.weight !== null && s.weight !== undefined && s.weight > 0 ? `${kilos(s.weight)}×` : '';
     return `${weightPrefix}${s.time}s`;
   }
-  if (s.weight !== null && s.weight !== undefined && s.weight > 0) return `${s.weight}kg×${s.reps ?? 0}`;
+  if (s.weight !== null && s.weight !== undefined && s.weight > 0) return `${kilos(s.weight)}×${s.reps ?? 0}`;
   return `${s.reps ?? 0}`;
 }
 
 /**
- * Une las series de un ejercicio, ej. "20kg×8 · 20kg×8 · 18kg×6".
+ * Une las series de un ejercicio, ej. "20 kg×8 · 20 kg×8 · 18 kg×6".
  * Para EMOM con más de un bloque, antepone la duración total, ej.
  * "12' TOTAL: 8'· 4 reps - 4'· 3 reps".
  */

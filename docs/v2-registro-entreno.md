@@ -94,11 +94,26 @@ El entreno se guarda con su hora de inicio y su duración.
 - ~~La silueta con los músculos.~~ Resuelta: dibujada a mano para el proyecto,
   sin licencia de terceros que cumplir.
 
+- ~~La galería y el formulario de rutinas se bajaban el catálogo entero.~~
+  Resuelto: las dos pantallas usan ya la búsqueda paginada del servidor.
+- ~~Buscar por texto se saltaba el filtro de usuario.~~ Resuelto: el `OR` del
+  texto pisaba al `OR` de la visibilidad por ser la misma clave del `where`, así
+  que teclear en el buscador enseñaba los ejercicios privados de los demás.
+  Ahora los dos van dentro de un `AND`. Comprobado con dos usuarios reales.
+- ~~Un entreno abierto más de un día no se podía guardar nunca.~~ Resuelto: una
+  duración absurda se recorta, no tira el entreno.
+- ~~Reintentar Terminar apuntaba el entreno dos veces.~~ Resuelto: el borrador
+  lleva un `clientId` y el servidor reconoce el reenvío.
+- ~~Borrar y copiar una serie solo existían como gesto.~~ Resuelto: el número de
+  la serie abre un menú con las dos acciones.
+
 Queda pendiente:
 
-- **La galería y el formulario de rutinas siguen bajándose el catálogo entero**
-  (`exerciseService.getAll()`), que ahora son 1,4 MB. Tienen que pasar al
-  buscador paginado como ya hizo la pantalla de entreno.
 - **Los kilos con decimales se escriben con punto** en el historial
   (`202.5kg` en vez de `202,5 kg`): `formatSet()` de `core/utils/format.ts` no
   usa `formatNumber()`. Es anterior a la versión 2.
+- **No hay ni un test de las pantallas nuevas.** Los dos fallos graves de
+  arriba se habrían cazado con dos tests cortos: que buscar con texto no cruce
+  usuarios, y que el borrador no pierda nada al persistirse.
+- **La barra de pestañas de la app se sale a lo ancho con el texto al 200 %**
+  (384 px en una pantalla de 375). Es del armazón, no del entreno.

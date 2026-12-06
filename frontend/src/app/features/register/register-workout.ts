@@ -98,7 +98,6 @@ export class RegisterWorkout {
   readonly effectiveInputType = effectiveInputType;
   readonly todayIso = isoDate(new Date());
 
-  /** El buscador a pantalla completa, que pide al servidor según se escribe. */
   readonly buscadorAbierto = signal(false);
   readonly routines = signal<Routine[]>([]);
 

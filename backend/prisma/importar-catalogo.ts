@@ -128,7 +128,7 @@ function modoDe(ejercicio: EjercicioCatalogo): InputType {
 function clave(nombre: string): string {
   return nombre
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
@@ -260,12 +260,12 @@ async function main() {
 
     // Ya lo importamos nosotros alguna vez: se actualiza tal cual.
     if (mio?.source === 'dataset') {
-      actualizados++;
       const nombre = nombreLibre(ejercicio, ocupados, mio.id);
       if (!nombre) {
         sinHueco.push(`${ejercicio.nombre} (${ejercicio.nameEn})`);
         continue;
       }
+      actualizados++;
       if (nombre !== ejercicio.nombre) conApellido.push(`${ejercicio.nombre} -> ${nombre}`);
       if (APPLY) await prisma.exercise.update({ where: { id: mio.id }, data: datosDe(ejercicio, nombre) });
       if (clave(mio.name) !== clave(nombre)) {
