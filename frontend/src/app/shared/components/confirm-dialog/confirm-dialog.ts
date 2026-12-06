@@ -25,6 +25,11 @@ import {
   styleUrl: './confirm-dialog.css',
 })
 export class ConfirmDialog {
+  private static siguiente = 0;
+
+  /** Varios diálogos pueden convivir en el DOM de una pantalla: el id no puede repetirse. */
+  readonly idTitulo = `dialog-titulo-${ConfirmDialog.siguiente++}`;
+
   readonly title = input('¿Estás seguro?');
   readonly message = input('');
   readonly confirmText = input('Eliminar');

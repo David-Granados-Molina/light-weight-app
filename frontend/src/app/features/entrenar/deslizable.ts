@@ -31,8 +31,6 @@ export class Deslizable {
 
   readonly haciaIzquierda = output<void>();
   readonly haciaDerecha = output<void>();
-  /** Cuánto se ha movido, para que el padre pinte lo que hay debajo. */
-  readonly desplazado = output<number>();
 
   private inicioX = 0;
   private inicioY = 0;
@@ -40,6 +38,11 @@ export class Deslizable {
 
   empezar(evento: PointerEvent): void {
     if (evento.pointerType === 'pen') return;
+
+    // El dedo lo captura el navegador por su cuenta, el ratón no: sin esto,
+    // arrastrar fuera de la fila y soltar ahí no manda nunca el `pointerup`, y
+    // la fila se queda desplazada siguiendo al ratón sin tenerlo pulsado.
+    (evento.target as Element | null)?.setPointerCapture?.(evento.pointerId);
 
     this.inicioX = evento.clientX;
     this.inicioY = evento.clientY;
@@ -55,9 +58,7 @@ export class Deslizable {
     // Si el gesto es más vertical que horizontal, es la página: se suelta.
     if (Math.abs(dy) > Math.abs(dx)) return this.cancelar();
 
-    const limitado = Math.max(-TOPE, Math.min(TOPE, dx));
-    this.pintar(limitado);
-    this.desplazado.emit(limitado);
+    this.pintar(Math.max(-TOPE, Math.min(TOPE, dx)));
   }
 
   soltar(evento: PointerEvent): void {
@@ -73,7 +74,6 @@ export class Deslizable {
   cancelar(): void {
     this.siguiendo = false;
     this.pintar(0);
-    this.desplazado.emit(0);
   }
 
   private pintar(dx: number): void {

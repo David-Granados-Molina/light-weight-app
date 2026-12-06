@@ -1,7 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { DomSanitizer } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { interval } from 'rxjs';
 import { Exercise, InputType } from '../../core/models/exercise.model';
 import { SessionInput, SessionSet } from '../../core/models/session.model';
@@ -12,6 +26,7 @@ import { enEspanol, EQUIPO, MUSCULO } from '../../core/models/catalogo-labels';
 import { videoEmbedUrl } from '../../core/utils/video';
 import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
+import { HojaInferior } from '../../shared/components/hoja-inferior/hoja-inferior';
 import { MapaMuscular } from '../../shared/components/mapa-muscular/mapa-muscular';
 import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
 import { Deslizable } from './deslizable';
@@ -38,7 +53,7 @@ const DESCANSO_POR_DEFECTO = 90;
  */
 @Component({
   selector: 'app-sesion-guiada',
-  imports: [BuscadorEjercicios, ConfirmDialog, MapaMuscular, Deslizable],
+  imports: [BuscadorEjercicios, ConfirmDialog, Deslizable, HojaInferior, MapaMuscular],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sesion-guiada.html',
   styleUrl: './sesion-guiada.css',
@@ -68,13 +83,25 @@ export class SesionGuiada {
   readonly confirmarFin = signal(false);
   readonly confirmarSalir = signal(false);
   readonly guardando = signal(false);
-  readonly falloAlGuardar = signal(false);
 
-  /** Segundos desde que empezó el entreno; lo mueve el tic de cada segundo. */
+  /** Qué fila tiene abierto su menú de opciones, si alguna. */
+  readonly menuSerie = signal<number | null>(null);
+
+  /** Lo que se cuenta a quien no mira la pantalla. Se lee, no se ve. */
+  readonly aviso = signal('');
+  readonly avisoUrgente = signal('');
+  /** `null` mientras no haya fallado; luego, si se puede reintentar o no. */
+  readonly errorAlGuardar = signal<'red' | 'rechazado' | null>(null);
+
+  /**
+   * El instante que leen todos los relojes de la pantalla. Lo mueve un único
+   * tic de un segundo para que el cronómetro de arriba y el descanso de abajo
+   * no puedan desacompasarse.
+   */
   private readonly ahora = signal(Date.now());
 
-  readonly descansoFin = signal<number | null>(null);
-  readonly descansoPausadoEn = signal<number | null>(null);
+  readonly descansoFin = this.draft.descansoFin;
+  readonly descansoPausadoEn = this.draft.descansoPausadoEn;
 
   private readonly ultimaVez = signal<Record<string, UltimaVez | null>>({});
   private readonly records = signal<Record<string, RecordEjercicio>>({});
@@ -159,8 +186,20 @@ export class SesionGuiada {
 
   readonly yaElegidos = computed(() => this.ejercicios().map((e) => e.exercise));
 
+  readonly descansoTerminado = computed(() => this.descansoRestante() === 0);
+
+  private readonly tituloEjercicio = viewChild<ElementRef<HTMLElement>>('tituloEjercicio');
+  private readonly numerosDeSerie = viewChildren<ElementRef<HTMLButtonElement>>('numSerie');
+  private readonly injector = inject(Injector);
+
+  /** Para devolverle el foco al cerrar lo que se abrió desde él. */
+  private abrioElBuscador: HTMLElement | null = null;
+
   constructor() {
-    if (!this.draft.comenzadoEn()) this.draft.comenzar();
+    // Idempotente, y hay que llamarlo siempre: un entreno empezado antes de que
+    // existiera el clientId tiene hora pero no identificador, y sin él volver a
+    // darle a Terminar tras un fallo de red lo apuntaría dos veces.
+    this.draft.comenzar();
 
     // El calentamiento se enseña solo, y una vez: es lo primero del entreno y
     // dejarlo detrás de un botón es garantizar que nadie lo lea.
@@ -176,10 +215,30 @@ export class SesionGuiada {
       .subscribe(() => this.ahora.set(Date.now()));
 
     this.traerHistorico();
+
+    // Que el descanso acabe mirando el móvil es optativo: en un gimnasio el
+    // teléfono está en el banco. Se avisa una sola vez al cruzar el cero.
+    let yaAvisado = false;
+    effect(() => {
+      if (!this.descansoTerminado()) {
+        yaAvisado = false;
+        return;
+      }
+      if (yaAvisado) return;
+
+      yaAvisado = true;
+      this.avisoUrgente.set('Descanso terminado.');
+      navigator.vibrate?.([120, 60, 120]);
+    });
   }
 
-  private traerHistorico(): void {
-    const ids = this.ejercicios().map((e) => e.exercise.id);
+  /**
+   * Sin lista, el histórico de todos los ejercicios del entreno: es lo que hace
+   * falta al entrar. Con lista, solo los que se piden, porque añadir el octavo
+   * ejercicio no es motivo para volver a consultar los siete que ya están.
+   */
+  private traerHistorico(soloEstos?: string[]): void {
+    const ids = soloEstos ?? this.ejercicios().map((e) => e.exercise.id);
     if (!ids.length) return;
 
     this.sessionService.getLastByExercises(ids).subscribe({
@@ -197,6 +256,8 @@ export class SesionGuiada {
 
   irA(indice: number): void {
     if (indice < 0 || indice >= this.ejercicios().length) return;
+
+    this.menuSerie.set(null);
     this.indice.set(indice);
   }
 
@@ -233,9 +294,26 @@ export class SesionGuiada {
     );
   }
 
-  escribir(indiceSerie: number, columna: Columna, texto: string): void {
-    const numero = Number(texto.replace(',', '.'));
-    if (Number.isNaN(numero) || numero < 0) return;
+  /**
+   * Lo que se teclea en un campo de la serie.
+   *
+   * El campo que se queda vacío vuelve a no tener valor, no pasa a valer cero:
+   * `Number('')` es 0, y con eso un hueco en blanco se guardaba como "0 kg"
+   * apuntado a mano.
+   *
+   * Y si lo escrito no es un número, hay que devolver el campo a su valor. El
+   * `value` está enlazado a la señal, así que al no cambiar la señal Angular no
+   * reescribe el DOM: sin esto el campo se queda enseñando "80kg" mientras el
+   * entreno guarda otra cosa.
+   */
+  escribir(indiceSerie: number, columna: Columna, campo: HTMLInputElement): void {
+    const texto = campo.value.trim();
+    const numero = texto === '' ? undefined : Number(texto.replace(',', '.'));
+
+    if (numero !== undefined && (Number.isNaN(numero) || numero < 0)) {
+      campo.value = formatearValor(valorDe(this.actual()?.sets[indiceSerie] ?? {}, columna.campo), columna.decimales);
+      return;
+    }
 
     this.cambiarSeries((series) =>
       series.map((serie, i) => (i === indiceSerie ? { ...serie, [columna.campo]: numero } : serie)),
@@ -276,12 +354,41 @@ export class SesionGuiada {
     });
   }
 
+  alternarMenu(indiceSerie: number): void {
+    this.menuSerie.update((abierto) => (abierto === indiceSerie ? null : indiceSerie));
+  }
+
+  /**
+   * Devuelve el foco al número de una fila cuando la lista ya se ha repintado.
+   * Sin esto, usar el menú deja el foco en el botón que acaba de desaparecer y
+   * el navegador lo manda al principio de la página.
+   */
+  private enfocarSerie(indiceSerie: number): void {
+    afterNextRender(
+      () => {
+        const botones = this.numerosDeSerie();
+        const destino = botones[Math.min(indiceSerie, botones.length - 1)];
+        destino?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   borrarSerie(indiceSerie: number): void {
-    this.cambiarSeries((series) => (series.length > 1 ? series.filter((_, i) => i !== indiceSerie) : series));
+    if ((this.actual()?.sets.length ?? 0) < 2) return;
+
+    this.menuSerie.set(null);
+    this.cambiarSeries((series) => series.filter((_, i) => i !== indiceSerie));
+    this.aviso.set(`Serie ${indiceSerie + 1} borrada.`);
+    this.enfocarSerie(indiceSerie);
   }
 
   /** Copiar pega los mismos números en la siguiente, creándola si no la hay. */
   copiarSerie(indiceSerie: number): void {
+    this.menuSerie.set(null);
+    this.aviso.set(`Serie ${indiceSerie + 1} copiada abajo.`);
+    this.enfocarSerie(indiceSerie + 1);
+
     this.cambiarSeries((series) => {
       const copia = { ...series[indiceSerie], hecha: false };
       const siguiente = indiceSerie + 1;
@@ -323,6 +430,33 @@ export class SesionGuiada {
     this.descansoPausadoEn.set(null);
   }
 
+  /* --- Lo que se abre encima ---------------------------------------------- */
+
+  abrirBuscador(evento: Event): void {
+    // El buscador se saca del DOM con `@if`, así que el navegador no devuelve el
+    // foco a solas: hay que acordarse de quién lo abrió.
+    this.abrioElBuscador = evento.currentTarget as HTMLElement | null;
+    this.buscadorAbierto.set(true);
+  }
+
+  cerrarBuscador(): void {
+    this.buscadorAbierto.set(false);
+    this.abrioElBuscador?.focus();
+    this.abrioElBuscador = null;
+  }
+
+  cerrarMusculos(): void {
+    this.musculosAbiertos.set(false);
+  }
+
+  cerrarNota(): void {
+    this.notaAbierta.set(false);
+  }
+
+  cerrarCalentamiento(): void {
+    this.calentamientoAbierto.set(false);
+  }
+
   /* --- Añadir y quitar ejercicios ----------------------------------------- */
 
   anadirEjercicio(exercise: Exercise): void {
@@ -330,19 +464,31 @@ export class SesionGuiada {
 
     this.ejercicios.update((lista) => [...lista, { exercise, sets: [{}] }]);
     this.indice.set(this.ejercicios().length - 1);
-    this.traerHistorico();
+    this.traerHistorico([exercise.id]);
   }
 
   quitarEjercicio(): void {
     this.confirmarQuitar.set(false);
     const indice = this.indice();
+    const quitado = this.ejercicios()[indice]?.exercise.name ?? 'El ejercicio';
+
     this.ejercicios.update((lista) => lista.filter((_, i) => i !== indice));
     this.indice.set(Math.max(0, Math.min(indice, this.ejercicios().length - 1)));
+    this.menuSerie.set(null);
+    this.aviso.set(`${quitado} quitado del entreno.`);
+
+    // Sin esto el foco se cae al body y hay que volver a recorrer toda la
+    // cabecera de la app para llegar a cualquier sitio.
+    this.tituloEjercicio()?.nativeElement.focus();
   }
 
-  guardarNota(texto: string): void {
+  /**
+   * Se llama en cada tecla, no al darle a "Listo": la hoja se cierra tocando
+   * fuera, y antes eso borraba media nota escrita. Es además lo que hace el
+   * resto de la pantalla, donde cada cambio se persiste al momento.
+   */
+  escribirNota(texto: string): void {
     this.notas.set(texto.trim() || null);
-    this.notaAbierta.set(false);
   }
 
   /* --- Terminar ----------------------------------------------------------- */
@@ -359,16 +505,19 @@ export class SesionGuiada {
     this.confirmarFin.set(false);
 
     const ejercicios = this.ejercicios();
-    if (!ejercicios.length || this.guardando()) return this.salir();
+    if (!ejercicios.length) return this.salir();
+    // Irse con el POST en vuelo deja al usuario sin ver si falló.
+    if (this.guardando()) return;
 
     const comenzadoEn = this.draft.comenzadoEn();
     const input: SessionInput = {
-      category: ejercicios[0].exercise.category,
-      type: ejercicios[0].exercise.type,
+      category: masFrecuente(ejercicios.map((e) => e.exercise.category)),
+      type: masFrecuente(ejercicios.map((e) => e.exercise.type)),
       routineId: this.draft.selectedRoutineId(),
       notes: this.notas(),
       startedAt: comenzadoEn,
       durationSec: this.transcurrido(),
+      clientId: this.draft.clientId(),
       exercises: ejercicios.map((e) => ({
         exerciseId: e.exercise.id,
         note: e.note ?? null,
@@ -383,7 +532,7 @@ export class SesionGuiada {
     };
 
     this.guardando.set(true);
-    this.falloAlGuardar.set(false);
+    this.errorAlGuardar.set(null);
     this.sessionService.create(input).subscribe({
       next: () => {
         this.draft.committed.set(true);
@@ -391,10 +540,26 @@ export class SesionGuiada {
         this.guardando.set(false);
         this.router.navigate(['/inicio']);
       },
-      error: () => {
+      error: (err: unknown) => {
         this.guardando.set(false);
-        this.falloAlGuardar.set(true);
+        // Un 400 es un cuerpo que no va a colar nunca: invitar a reintentar deja
+        // al usuario dándole a Terminar con un entreno que no se puede guardar.
+        this.errorAlGuardar.set(err instanceof HttpErrorResponse && err.status === 400 ? 'rechazado' : 'red');
       },
     });
   }
+}
+
+/**
+ * De qué va el entreno, según lo que más se ha hecho en él.
+ *
+ * Antes se cogía del primer ejercicio, y así quitar el press de banca porque la
+ * máquina estaba ocupada dejaba el entreno de empuje guardado como el core de
+ * la plancha que pasaba a ser la primera.
+ */
+function masFrecuente<T extends string>(valores: T[]): T {
+  const cuenta = new Map<T, number>();
+  for (const valor of valores) cuenta.set(valor, (cuenta.get(valor) ?? 0) + 1);
+
+  return [...cuenta.entries()].reduce((mejor, actual) => (actual[1] > mejor[1] ? actual : mejor))[0];
 }

@@ -1,6 +1,6 @@
-<dialog #dialog class="dialog" (cancel)="onCancelEvent($event)" (click)="onBackdropClick($event)">
+<dialog #dialog class="dialog" [attr.aria-labelledby]="idTitulo" (cancel)="onCancelEvent($event)" (click)="onBackdropClick($event)">
   <div class="dialog-body">
-    <h2 class="dialog-title">{{ title() }}</h2>
+    <h2 [id]="idTitulo" class="dialog-title">{{ title() }}</h2>
     @if (message()) {
       <p class="dialog-message">{{ message() }}</p>
     }

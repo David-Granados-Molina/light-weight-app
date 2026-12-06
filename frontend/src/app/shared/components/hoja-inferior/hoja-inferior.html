@@ -1,0 +1,16 @@
+<dialog
+  #dialog
+  class="hoja-dialog"
+  [attr.aria-labelledby]="idTitulo"
+  (cancel)="alCancelar($event)"
+  (click)="alTocarElVelo($event)"
+>
+  <div class="hoja">
+    <header class="hoja-cabecera">
+      <h2 [id]="idTitulo">{{ titulo() }}</h2>
+      <button type="button" class="hoja-listo" (click)="cerrada.emit()">{{ cerrarTexto() }}</button>
+    </header>
+
+    <ng-content />
+  </div>
+</dialog>

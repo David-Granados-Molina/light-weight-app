@@ -35,7 +35,7 @@
 
   --text: #f1f3f7;
   --text-secondary: #98a0ae;
-  --text-muted: #666e7c;
+  --text-muted: #7d8695;
 
   /* --- Acento del usuario -------------------------------------------------
      `--color-accent` lo escribe app.ts en <html> desde el themeColor del
@@ -189,16 +189,11 @@
 
 @supports (color: oklch(from white l c h)) {
   :root[data-theme='light'] {
-    /* En claro el relleno conserva el color tal cual lo eligió el usuario: sobre
-       fondo blanco no hace falta aclararlo. Lo que cambia es la tinta.
-
-       `clamp(0, (0.62 - l) * 1000, 1)` es un escalón: multiplicar por mil
-       satura el clamp, así que un acento claro (ámbar, menta, gris) recibe
-       tinta negra y uno oscuro (azul, rojo, morado) tinta blanca. Es la forma
-       de decidir por luminosidad en CSS sin `contrast-color()`, que todavía no
-       está disponible. */
-    --accent-solid: var(--color-accent);
-    --accent-ink: oklch(from var(--color-accent) clamp(0, (0.62 - l) * 1000, 1) 0 h);
+    /* En claro el relleno tiene un techo de luminosidad, simétrico al suelo del
+       oscuro: sin él, ámbar, gris y menta dan entre 1,5 y 2,5:1 sobre el papel
+       y el chip o el número de serie hecha no se separan del fondo. Con el
+       techo en 0,55 la tinta blanca del bloque base vale para los ocho. */
+    --accent-solid: oklch(from var(--color-accent) min(l, 0.55) c h);
     --accent-text: oklch(from var(--color-accent) min(l, 0.45) min(c, 0.16) h);
     --accent-soft: oklch(from var(--color-accent) 0.95 min(c, 0.04) h);
     --accent-line: oklch(from var(--color-accent) 0.78 min(c, 0.09) h);

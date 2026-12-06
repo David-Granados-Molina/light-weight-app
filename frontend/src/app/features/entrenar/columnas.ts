@@ -45,7 +45,6 @@ export function columnasDe(inputType: InputType): Columna[] {
   }
 }
 
-/** Lo que vale ese campo en esa serie, o cero si todavía no se ha tocado. */
 export function valorDe(serie: SetEntry, campo: Columna['campo']): number {
   return serie[campo] ?? 0;
 }

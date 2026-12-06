@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { RoutineService } from '../../core/services/routine.service';
 import { Routine, RoutineExercise } from '../../core/models/routine.model';
@@ -53,6 +53,8 @@ export class InicioEntreno {
 
   readonly hayEnMarcha = this.draft.hasInProgress;
 
+  private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
+
   readonly seriesDe = (rutina: Routine) =>
     rutina.exercises.reduce((total, e) => total + e.targetSets, 0);
 
@@ -65,6 +67,19 @@ export class InicioEntreno {
   });
 
   constructor() {
+    // El botón que se pulsó desaparece al cambiar de paso y el foco caería al
+    // <body>; el título ya cambia de texto, así que enfocarlo basta para anunciar.
+    let primerPaso = true;
+    effect(() => {
+      this.eligiendoRutina();
+      this.elegida();
+      if (primerPaso) {
+        primerPaso = false;
+        return;
+      }
+      untracked(() => this.titulo()?.nativeElement.focus());
+    });
+
     if (this.hayEnMarcha()) {
       this.router.navigate(['/entrenar/sesion'], { replaceUrl: true });
       return;

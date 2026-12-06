@@ -8,7 +8,7 @@
         Volver
       </button>
     }
-    <h1 class="inicio-titulo">
+    <h1 #titulo class="inicio-titulo" tabindex="-1">
       {{ elegida() ? elegida()!.name : eligiendoRutina() ? 'Elige una rutina' : 'Registrar entreno' }}
     </h1>
   </header>
@@ -36,9 +36,9 @@
     </div>
   } @else if (eligiendoRutina()) {
     @if (cargando()) {
-      <p class="inicio-aviso">Cargando tus rutinas…</p>
+      <p class="inicio-aviso" role="status">Cargando tus rutinas…</p>
     } @else if (!rutinas().length) {
-      <p class="inicio-aviso">Todavía no tienes ninguna rutina guardada. Puedes empezar un entreno libre y montarla después.</p>
+      <p class="inicio-aviso" role="status">Todavía no tienes ninguna rutina guardada. Puedes empezar un entreno libre y montarla después.</p>
     } @else {
       <ul class="rutinas">
         @for (rutina of rutinas(); track rutina.id) {

@@ -338,8 +338,25 @@
 .series-cabecera,
 .serie {
   display: grid;
-  grid-template-columns: 34px repeat(var(--columnas, 2), 1fr) 44px;
+  /* En `em` y no en píxeles fijos: con el texto al 200% estos dos huecos tienen
+     que crecer con él. Antes no crecían, la fila se salía de la pantalla y el
+     campo de los kilos se quedaba en cuatro píxeles de ancho, que es justo lo
+     único a lo que se viene a esta pantalla. */
+  grid-template-columns: max(2.2em, 34px) minmax(0, 1fr) max(2.6em, 44px);
   align-items: center;
+  gap: var(--s-2);
+}
+
+/*
+ * Los campos de la serie, que se reparten el hueco del medio.
+ *
+ * `auto-fit` con un mínimo en `em` es lo que hace que, cuando el texto crece y
+ * dos campos ya no caben en una línea, bajen a la siguiente en vez de
+ * estrujarse hasta ser ilegibles.
+ */
+.serie-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5em, 1fr));
   gap: var(--s-2);
 }
 
@@ -373,7 +390,9 @@
 
 .pista-borrar {
   right: 0;
-  background: color-mix(in srgb, var(--color-negative) 22%, transparent);
+  /* Al 22% el rojo sobre su propia mezcla se queda en 4,47:1, justo por debajo
+     del mínimo para un texto de 13px. */
+  background: color-mix(in srgb, var(--color-negative) 16%, transparent);
   color: var(--color-negative);
 }
 
@@ -395,8 +414,14 @@
 .serie .col-num {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  /* Es el objetivo que abre el menú de la fila, y se usa con la mano sudada:
+     por encima del mínimo de 24px, y tan grande como permite su hueco. */
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-full);
   color: var(--text-secondary);
@@ -405,7 +430,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.num-hecha {
+/* Con la especificidad justa para ganar a `.serie .col-num`: con un selector de
+   una sola clase el número de la serie hecha se quedaba con el color apagado
+   encima del relleno de acento, ilegible. */
+.serie .col-num.num-hecha {
   background: var(--accent-solid);
   border-color: var(--accent-solid);
   color: var(--accent-ink);
@@ -413,7 +441,9 @@
 
 .campo {
   display: grid;
-  grid-template-columns: 34px 1fr 34px;
+  /* El valor tiene que quedar por encima de 24px incluso con tres columnas: es
+     el objetivo mínimo, y antes se quedaba en 20px entre los dos pasos. */
+  grid-template-columns: 30px minmax(24px, 1fr) 30px;
   align-items: center;
   border-radius: var(--r-sm);
   background: var(--surface-hover);
@@ -447,7 +477,9 @@
 }
 
 .campo-valor:focus-visible {
-  outline: 2px solid var(--accent-line);
+  /* `--accent-line` es un token de bordes y aquí se queda en 1,8:1; el anillo de
+     foco tiene que verse, y es donde se teclean los kilos. */
+  outline: 2px solid var(--accent-text);
   outline-offset: -2px;
   border-radius: var(--r-xs);
 }
@@ -457,7 +489,9 @@ button.col-check {
   place-items: center;
   width: 40px;
   height: 40px;
-  border: 1.5px solid var(--line-strong);
+  /* El token de líneas da 1,46:1 contra la ficha, y este círculo es lo único que
+     dice que ahí hay un control: necesita los 3:1 de un borde de control. */
+  border: 1.5px solid color-mix(in srgb, var(--text-secondary) 70%, transparent);
   border-radius: var(--r-full);
   background: transparent;
   color: transparent;
@@ -470,7 +504,9 @@ button.col-check:hover {
   color: var(--text-muted);
 }
 
-.check-hecha {
+/* Igual que arriba, contra `button.col-check`: el tic de la serie hecha se
+   pintaba transparente y marcarla no se veía en ningún sitio. */
+button.col-check.check-hecha {
   background: var(--accent-solid);
   border-color: var(--accent-solid);
   color: var(--accent-ink);
@@ -518,6 +554,8 @@ button.col-check:hover {
   align-items: center;
   justify-content: center;
   gap: var(--s-2);
+  /* Con el texto al 200% estos dos botones empujaban la pantalla a lo ancho. */
+  min-width: 0;
   padding: var(--s-3);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -652,59 +690,61 @@ button.col-check:hover {
   color: var(--accent-ink);
 }
 
-/* --- Hojas que suben del fondo -------------------------------------------- */
-
-.musculos-velo {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: var(--scrim);
-  backdrop-filter: blur(4px);
+/* La pista recorta lo que se desliza, así que el menú cuelga de aquí: dentro
+   quedaría cortado por el borde de la fila. */
+.serie-fila {
+  position: relative;
 }
 
-.musculos-hoja {
-  width: min(520px, 100%);
-  max-height: 86dvh;
-  overflow-y: auto;
-  padding: var(--s-4) var(--gutter) calc(var(--s-6) + var(--safe-b));
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  background: var(--surface);
-  animation: hoja-sube var(--dur-slow) var(--ease-out);
+/* --- Menú de la fila ------------------------------------------------------ */
+
+/*
+ * Borrar y copiar una serie existen como gesto, pero el gesto no está para todo
+ * el mundo: con teclado, con un conmutador, o con el lector de pantalla puesto
+ * —que se queda el deslizar— no había forma de deshacer una serie de más. El
+ * número de la fila abre este menú, que es la misma acción con un solo toque.
+ */
+.serie-menu {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: var(--s-2);
+  z-index: 5;
+  display: grid;
+  min-width: 180px;
+  padding: var(--s-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / 0.28));
 }
 
-@keyframes hoja-sube {
-  from {
-    transform: translateY(16px);
-    opacity: 0;
-  }
-}
-
-.musculos-cabecera {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  margin-bottom: var(--s-4);
-}
-
-.musculos-cabecera h2 {
-  margin: 0;
-  font-size: var(--t-title);
-  font-weight: 700;
-}
-
-.musculos-listo {
+.serie-menu-opcion {
+  min-height: 44px;
+  padding: 0 var(--s-3);
   border: 0;
+  border-radius: var(--r-xs);
   background: transparent;
-  color: var(--accent-text);
+  color: var(--text);
   font: inherit;
   font-size: var(--t-body);
-  font-weight: 650;
+  text-align: left;
   cursor: pointer;
 }
+
+.serie-menu-opcion:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.serie-menu-opcion:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.opcion-borrar:not(:disabled) {
+  color: var(--color-negative);
+}
+
+/* --- Hoja de la nota ------------------------------------------------------ */
 
 .nota-area {
   width: 100%;
@@ -723,9 +763,5 @@ button.col-check:hover {
   .serie,
   button.col-check {
     transition: none;
-  }
-
-  .musculos-hoja {
-    animation: none;
   }
 }
