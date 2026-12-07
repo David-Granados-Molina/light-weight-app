@@ -7,6 +7,9 @@ import { AvatarService } from '../../core/services/avatar.service';
 import { AVATAR_IDS, avatarSrc } from '../../core/utils/avatar';
 import { AppAvatar } from '../../shared/components/avatar/avatar';
 
+/** El mismo mínimo que valida el servidor: avisar antes evita el viaje. */
+const MIN_PASSWORD = 8;
+
 const THEME_OPTIONS = [
   { color: '#ffbf00', label: 'Ámbar' },
   { color: '#ba5a6e', label: 'Rosa' },
@@ -180,6 +183,97 @@ export class Profile implements OnDestroy {
           this.error.set('No se ha podido guardar los cambios.');
         },
       });
+  }
+
+  // --- Contraseña ----------------------------------------------------------
+
+  /**
+   * Cerrado de entrada: cambiar la contraseña es algo que se hace una vez al
+   * año, y tres campos abiertos en una pantalla que es sobre todo de apariencia
+   * pesan más de lo que valen.
+   */
+  readonly passwordAbierto = signal(false);
+
+  readonly actual = signal('');
+  readonly nueva = signal('');
+  readonly nuevaRepetida = signal('');
+  readonly verPassword = signal(false);
+  readonly guardandoPassword = signal(false);
+  readonly passwordError = signal<string | null>(null);
+  readonly passwordGuardada = signal(false);
+
+  readonly minPassword = MIN_PASSWORD;
+
+  readonly nuevaNoCoincide = computed(
+    () => this.nuevaRepetida().length > 0 && this.nueva() !== this.nuevaRepetida(),
+  );
+
+  readonly puedeCambiarPassword = computed(
+    () =>
+      this.actual().length > 0 &&
+      this.nueva().length >= MIN_PASSWORD &&
+      this.nueva() === this.nuevaRepetida() &&
+      !this.guardandoPassword(),
+  );
+
+  togglePassword(): void {
+    this.passwordAbierto.update((abierto) => !abierto);
+    if (!this.passwordAbierto()) this.limpiarPassword();
+  }
+
+  alternarVerPassword(): void {
+    this.verPassword.update((visible) => !visible);
+  }
+
+  onActualInput(event: Event): void {
+    this.actual.set((event.target as HTMLInputElement).value);
+    this.passwordError.set(null);
+    this.passwordGuardada.set(false);
+  }
+
+  onNuevaInput(event: Event): void {
+    this.nueva.set((event.target as HTMLInputElement).value);
+    this.passwordError.set(null);
+    this.passwordGuardada.set(false);
+  }
+
+  onNuevaRepetidaInput(event: Event): void {
+    this.nuevaRepetida.set((event.target as HTMLInputElement).value);
+    this.passwordError.set(null);
+    this.passwordGuardada.set(false);
+  }
+
+  cambiarPassword(): void {
+    if (!this.puedeCambiarPassword()) return;
+
+    this.guardandoPassword.set(true);
+    this.passwordError.set(null);
+    this.authService.cambiarContrasena({ actual: this.actual(), nueva: this.nueva() }).subscribe({
+      next: () => {
+        this.guardandoPassword.set(false);
+        this.passwordGuardada.set(true);
+
+        // Las tres cajas se vacían y el apartado se cierra: dejar la contraseña
+        // nueva escrita y a la vista en el móvil de alguien no tiene sentido.
+        this.limpiarPassword();
+        this.passwordAbierto.set(false);
+      },
+      error: (err) => {
+        this.guardandoPassword.set(false);
+        const apiError = (err as { error?: { error?: unknown } })?.error?.error;
+        this.passwordError.set(
+          typeof apiError === 'string' ? apiError : 'No se ha podido cambiar la contraseña.',
+        );
+      },
+    });
+  }
+
+  private limpiarPassword(): void {
+    this.actual.set('');
+    this.nueva.set('');
+    this.nuevaRepetida.set('');
+    this.verPassword.set(false);
+    this.passwordError.set(null);
   }
 
   logout(): void {

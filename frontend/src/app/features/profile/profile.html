@@ -177,7 +177,94 @@
       <section class="lw-section" aria-label="Cuenta">
         <h2 class="lw-label">Cuenta</h2>
 
-        <!-- Ya no hay contraseña que cambiar: se entra con un código enviado al email. -->
+        <div class="prof-rows">
+          <button
+            type="button"
+            class="prof-row"
+            [attr.aria-expanded]="passwordAbierto()"
+            aria-controls="prof-password"
+            (click)="togglePassword()"
+          >
+            <span>Cambiar contraseña</span>
+            <svg class="prof-chevron" [class.is-open]="passwordAbierto()" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+
+          @if (passwordAbierto()) {
+            <form id="prof-password" class="prof-password" (submit)="$event.preventDefault(); cambiarPassword()">
+              <div class="lw-field">
+                <label class="lw-label" for="prof-actual">Contraseña actual</label>
+                <input
+                  id="prof-actual"
+                  class="lw-input"
+                  type="password"
+                  autocomplete="current-password"
+                  [value]="actual()"
+                  [disabled]="guardandoPassword()"
+                  (input)="onActualInput($event)"
+                />
+              </div>
+
+              <div class="lw-field">
+                <label class="lw-label" for="prof-nueva">Contraseña nueva</label>
+                <div class="lw-password">
+                  <input
+                    id="prof-nueva"
+                    class="lw-input"
+                    [type]="verPassword() ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    [value]="nueva()"
+                    [disabled]="guardandoPassword()"
+                    (input)="onNuevaInput($event)"
+                  />
+                  <button
+                    type="button"
+                    class="lw-ver"
+                    [attr.aria-label]="verPassword() ? 'Ocultar la contraseña' : 'Ver la contraseña'"
+                    [attr.aria-pressed]="verPassword()"
+                    [disabled]="guardandoPassword()"
+                    (click)="alternarVerPassword()"
+                  >
+                    {{ verPassword() ? 'Ocultar' : 'Ver' }}
+                  </button>
+                </div>
+                <p class="lw-hint">Al menos {{ minPassword }} caracteres. Cuanto más larga, mejor.</p>
+              </div>
+
+              <div class="lw-field">
+                <label class="lw-label" for="prof-nueva-repetida">Repite la nueva</label>
+                <input
+                  id="prof-nueva-repetida"
+                  class="lw-input"
+                  [type]="verPassword() ? 'text' : 'password'"
+                  autocomplete="new-password"
+                  [value]="nuevaRepetida()"
+                  [disabled]="guardandoPassword()"
+                  (input)="onNuevaRepetidaInput($event)"
+                />
+                @if (nuevaNoCoincide()) {
+                  <p class="lw-hint is-warning">Las dos contraseñas no son iguales.</p>
+                }
+              </div>
+
+              @if (passwordError()) {
+                <div class="lw-error" role="alert">{{ passwordError() }}</div>
+              }
+
+              <button type="submit" class="lw-btn-primary" [disabled]="!puedeCambiarPassword()">
+                {{ guardandoPassword() ? 'Guardando…' : 'Cambiar contraseña' }}
+              </button>
+            </form>
+          }
+        </div>
+
+        <!-- El aviso vive fuera del formulario a propósito: al guardar bien, el
+             apartado se cierra, y dentro se iría con él sin que nadie lo lea. -->
+        @if (passwordGuardada()) {
+          <div class="lw-success" role="status">Contraseña cambiada.</div>
+        }
+
         <!-- La galería salió de la barra de navegación cuando cada ejercicio
              del entreno pasó a traer su propia ficha. Sigue siendo el único
              sitio donde se crea un ejercicio propio o se le cambia la foto,

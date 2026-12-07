@@ -327,6 +327,27 @@
   color: var(--text-muted);
 }
 
+/* Apunta a la derecha cerrado y hacia abajo abierto: el mismo icono que las
+   filas que navegan, girado, para que se vea que esta no lleva a otra pantalla
+   sino que despliega aquí mismo. */
+.prof-chevron {
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.prof-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+/* Dentro de la misma caja que la fila que lo abre, separado por la línea: así se
+   lee como parte de esa fila y no como un bloque suelto debajo. */
+.prof-password {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
 .prof-logout {
   align-self: flex-start;
   min-width: 100%;
