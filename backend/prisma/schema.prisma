@@ -44,30 +44,31 @@ model User {
   avatarUrl         String?
   themeColor        String?
   sex               Sex                @default(no_indicado)
+  /// Hash bcrypt. Nulo mientras no haya puesto contraseña: las cuentas se dan
+  /// de alta a mano, y la primera la elige su dueño al entrar.
+  passwordHash      String?
   createdAt         DateTime           @default(now())
   routines          Routine[]
   sessions          WorkoutSession[]
-  loginCodes        LoginCode[]
+  passwordResets    PasswordReset[]
   diet              Diet?
   exerciseProfiles  ExerciseProfile[]
   exercisesCreated  Exercise[]         @relation("ExercisesCreated")
   exerciseFavorites ExerciseFavorite[]
 }
 
-/// Código de un solo uso que se envía por email para entrar. Sustituye a la
-/// contraseña: no hay registro público, las cuentas se dan de alta a mano en la
-/// base de datos, y quien demuestra tener acceso al buzón entra.
-model LoginCode {
+/// Permiso de un solo uso para poner una contraseña nueva sin saber la anterior.
+/// Vive solo el rato que tarda alguien en abrir su correo y escribirla.
+model PasswordReset {
   id        String    @id @default(uuid())
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /// Hash bcrypt, no el código: un volcado de la tabla no debe dar acceso a nadie.
-  codeHash  String
+  /// SHA-256 del token, no el token: lo que viaja en el enlace son 32 bytes
+  /// aleatorios, así que no hace falta bcrypt —no hay nada que adivinar— pero sí
+  /// que un volcado de la tabla no sirva para entrar en ninguna cuenta.
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  /// Intentos fallidos contra este código. Al llegar al máximo se quema, para
-  /// que ocho dígitos no se puedan sacar a fuerza bruta dentro de su ventana.
-  attempts  Int       @default(0)
   createdAt DateTime  @default(now())
 
   @@index([userId, createdAt])

@@ -5,110 +5,129 @@ import { Resend } from 'resend';
 const FROM_ADDRESS = 'LIGHT WEIGHT <onboarding@resend.dev>';
 
 /**
- * Qué ha pasado de verdad con el código.
+ * Qué ha pasado de verdad con el correo.
  *
- * - `user`   — ha salido al buzón de quien va a entrar. Es el destino final, y
- *              solo funciona con un dominio propio verificado en Resend.
+ * - `user`   — ha salido al buzón de quien lo pidió. Es el destino final, y solo
+ *              funciona con un dominio propio verificado en Resend.
  * - `relay`  — ha salido al buzón de quien administra, porque el remitente de
- *              pruebas de Resend solo entrega al dueño de la cuenta. El código
- *              se pasa a mano.
- * - `log`    — no hay `RESEND_API_KEY`: no se ha enviado nada y el código está
- *              en el log del servidor. Es lo que permite desarrollar en local.
+ *              pruebas de Resend solo entrega al dueño de la cuenta. El enlace se
+ *              pasa a mano.
+ * - `log`    — no hay `RESEND_API_KEY`: no se ha enviado nada y el enlace está en
+ *              el log del servidor. Es lo que permite desarrollar en local.
  *
- * Para el usuario, `relay` y `log` son lo mismo (tiene que pedir el código); la
- * diferencia es solo dónde lo encuentra quien administra.
+ * Para quien lo pidió, `relay` y `log` son lo mismo (tiene que pedir el enlace);
+ * la diferencia es solo dónde lo encuentra quien administra.
  */
-export type CodeDelivery = 'user' | 'relay' | 'log';
+export type EntregaEmail = 'user' | 'relay' | 'log';
 
 /**
- * Envía el código de acceso de un solo uso.
+ * A dónde se reencamina todo el correo mientras no haya dominio verificado.
  *
- * Con `LOGIN_CODE_RELAY_TO` puesto, TODOS los códigos van a esa dirección en vez
- * de a la de cada usuario. Es el apaño mientras no haya dominio verificado: el
- * correo sale de verdad y llega a un buzón, en vez de quedarse en un log.
+ * Se sigue leyendo el nombre antiguo porque es el que está puesto en el entorno
+ * de producción: renombrar la variable allí y desplegar son dos cosas que no
+ * pasan a la vez, y entre una y otra nadie podría recuperar su contraseña.
+ */
+function relayTo(): string | undefined {
+  return (process.env.EMAIL_RELAY_TO ?? process.env.LOGIN_CODE_RELAY_TO)?.trim() || undefined;
+}
+
+/**
+ * Envía el enlace para poner una contraseña nueva.
  *
- * En cuanto el dominio esté verificado, se borra esa variable y los códigos
+ * Con el reenvío puesto, TODOS los enlaces van a esa dirección en vez de a la de
+ * cada usuario. Es el apaño mientras no haya dominio verificado: el correo sale
+ * de verdad y llega a un buzón, en vez de quedarse en un log.
+ *
+ * En cuanto el dominio esté verificado, se borra esa variable y los enlaces
  * empiezan a ir a su destinatario real sin tocar código.
  */
-export async function sendLoginCodeEmail(userEmail: string, code: string): Promise<CodeDelivery> {
+export async function sendPasswordResetEmail(userEmail: string, enlace: string): Promise<EntregaEmail> {
   const client = getClient();
   if (!client) {
     // Una sola línea y con una marca fácil de buscar en el visor de logs.
-    console.warn(`[CODIGO-ACCESO] ${userEmail} -> ${code}`);
+    console.warn(`[RESET-CONTRASENA] ${userEmail} -> ${enlace}`);
     return 'log';
   }
 
-  const relayTo = process.env.LOGIN_CODE_RELAY_TO?.trim();
-  const mode: CodeDelivery = relayTo ? 'relay' : 'user';
-  const message = mode === 'relay' ? relayMessage(userEmail, code) : userMessage(code);
+  const relay = relayTo();
+  const mode: EntregaEmail = relay ? 'relay' : 'user';
+  const message = mode === 'relay' ? relayMessage(userEmail, enlace) : userMessage(enlace);
 
   const { error } = await client.emails.send({
     from: FROM_ADDRESS,
-    to: relayTo || userEmail,
+    to: relay || userEmail,
     ...message,
   });
 
   if (error) throw new Error(`Resend: ${error.message}`);
 
-  // También al log: si el correo tarda o se pierde, el código sigue estando a mano.
-  if (mode === 'relay') console.warn(`[CODIGO-ACCESO] ${userEmail} -> ${code}`);
+  // También al log: si el correo tarda o se pierde, el enlace sigue estando a mano.
+  if (mode === 'relay') console.warn(`[RESET-CONTRASENA] ${userEmail} -> ${enlace}`);
 
   return mode;
 }
 
-/** El correo que recibe quien va a entrar. */
-function userMessage(code: string) {
+/** El correo que recibe quien ha olvidado su contraseña. */
+function userMessage(enlace: string) {
   return {
-    subject: 'Tu código de acceso — LIGHT WEIGHT',
+    subject: 'Cambia tu contraseña — LIGHT WEIGHT',
     html: shell(
-      'Tu código de acceso',
-      'Introduce este código en Light Weight App para iniciar sesión:',
-      code,
-      'Si no has solicitado este código, puedes ignorar este correo.',
+      'Cambia tu contraseña',
+      'Has pedido cambiar la contraseña de Light Weight. Entra aquí y elige una nueva:',
+      boton(enlace),
+      'El enlace caduca en una hora y solo sirve una vez. Si no has pedido nada, ignora este correo: tu contraseña sigue siendo la de siempre.',
     ),
     text:
-      `Tu código de acceso\n\nIntroduce este código en Light Weight App para iniciar sesión:\n\n${code}\n\n` +
-      'Si no has solicitado este código, puedes ignorar este correo.',
+      `Cambia tu contraseña\n\nHas pedido cambiar la contraseña de Light Weight. Entra aquí y elige una nueva:\n\n${enlace}\n\n` +
+      'El enlace caduca en una hora y solo sirve una vez. Si no has pedido nada, ignora este correo: tu contraseña sigue siendo la de siempre.',
   };
 }
 
 /**
- * El correo que recibe quien administra cuando los códigos se reencaminan.
+ * El correo que recibe quien administra cuando el correo se reencamina.
  *
  * El email de quien lo pidió va en el asunto y en grande en el cuerpo: llegando
  * varios seguidos, saber de quién es cada uno es lo primero que hace falta.
  */
-function relayMessage(userEmail: string, code: string) {
+function relayMessage(userEmail: string, enlace: string) {
   return {
-    subject: `Código de acceso para ${userEmail} — LIGHT WEIGHT`,
+    subject: `Cambio de contraseña para ${userEmail} — LIGHT WEIGHT`,
     html: shell(
-      `Código para ${userEmail}`,
-      'Alguien ha pedido entrar con ese email. Pásale este código; caduca en 10 minutos y solo sirve una vez:',
-      code,
-      'Si no esperabas esta petición, no hagas nada: sin el código nadie entra.',
+      `Enlace para ${userEmail}`,
+      'Ha pedido cambiar su contraseña. Pásale este enlace; caduca en una hora y solo sirve una vez:',
+      boton(enlace),
+      'Si no esperabas esta petición, no hagas nada: sin el enlace nadie cambia ninguna contraseña.',
     ),
     text:
-      `Código de acceso para ${userEmail}\n\n` +
-      `Alguien ha pedido entrar con ese email. Pásale este código; caduca en 10 minutos y solo sirve una vez:\n\n${code}\n\n` +
-      'Si no esperabas esta petición, no hagas nada: sin el código nadie entra.',
+      `Cambio de contraseña para ${userEmail}\n\n` +
+      `Ha pedido cambiar su contraseña. Pásale este enlace; caduca en una hora y solo sirve una vez:\n\n${enlace}\n\n` +
+      'Si no esperabas esta petición, no hagas nada: sin el enlace nadie cambia ninguna contraseña.',
   };
 }
 
 /**
- * La misma caja para los dos correos.
+ * El enlace, como botón y como texto debajo.
  *
- * El código va en texto plano y con espaciado de letras: es lo único que hay que
- * copiar, y muchos clientes de correo convierten en enlace cualquier cosa que se
- * le parezca, así que no se envuelve en nada.
+ * Repetido a propósito: hay clientes de correo que no pintan el botón, y otros
+ * que recortan la URL visible. Quien no pueda pulsar tiene que poder copiarla.
  */
-function shell(title: string, intro: string, code: string, footer: string): string {
+function boton(enlace: string): string {
+  return `
+        <p style="margin:0 0 20px;">
+          <a href="${enlace}" style="display:inline-block;background:#ffbf00;color:#0a0b0d;padding:14px 28px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;">
+            Elegir contraseña nueva
+          </a>
+        </p>
+        <p style="margin:0 0 24px;color:#98a0ae;font-size:13px;word-break:break-all;">${enlace}</p>`;
+}
+
+/** La misma caja para los dos correos. */
+function shell(title: string, intro: string, cuerpo: string, footer: string): string {
   return `
       <div style="background:#0a0b0d;color:#f1f3f7;padding:32px;font-family:Archivo,system-ui,sans-serif;">
         <h2 style="color:#ffbf00;margin:0 0 16px;font-size:20px;">${title}</h2>
         <p style="margin:0 0 20px;color:#98a0ae;font-size:15px;line-height:1.5;">${intro}</p>
-        <p style="margin:0 0 24px;font-size:32px;font-weight:700;letter-spacing:0.16em;color:#f1f3f7;">
-          ${code}
-        </p>
+        ${cuerpo}
         <p style="margin:0;color:#666e7c;font-size:13px;line-height:1.5;">${footer}</p>
       </div>
     `;
@@ -120,27 +139,27 @@ function getClient(): Resend | null {
 }
 
 /**
- * Una línea al arrancar diciendo cómo va a entregar los códigos.
+ * Una línea al arrancar diciendo cómo va a entregar el correo.
  *
  * Existe porque «no me llega el correo» tiene tres causas posibles —falta la API
- * key, falta el reenvío, o el dominio no está verificado— y desde fuera las tres
+ * key, sobra el reenvío, o el dominio no está verificado— y desde fuera las tres
  * se ven igual. Con esto, el log del servidor lo dice sin tener que adivinar.
  * Nunca imprime la API key, solo si está o no.
  */
 export function describeMailConfig(): string {
   const hasKey = !!process.env.RESEND_API_KEY?.trim();
-  const relayTo = process.env.LOGIN_CODE_RELAY_TO?.trim();
+  const relay = relayTo();
 
   if (!hasKey) {
-    return '[mailer] SIN RESEND_API_KEY: los códigos no se envían, solo se escriben aquí como [CODIGO-ACCESO].';
+    return '[mailer] SIN RESEND_API_KEY: no se envía nada, los enlaces se escriben aquí como [RESET-CONTRASENA].';
   }
-  if (relayTo) {
-    return `[mailer] API key OK · reenvío activo: TODOS los códigos van a ${relayTo}.`;
+  if (relay) {
+    return `[mailer] API key OK · reenvío activo: TODO el correo va a ${relay}, no a cada usuario.`;
   }
   return (
-    '[mailer] API key OK · SIN reenvío: cada código se envía al email de su usuario. ' +
+    '[mailer] API key OK · SIN reenvío: cada correo se envía a su usuario. ' +
     `Con el remitente ${FROM_ADDRESS} esto solo funciona si el dominio está verificado en Resend; ` +
     'si no, fallará para todo el mundo menos para el dueño de la cuenta. ' +
-    'Define LOGIN_CODE_RELAY_TO para que lleguen todos a un buzón.'
+    'Define EMAIL_RELAY_TO para que llegue todo a un buzón.'
   );
 }

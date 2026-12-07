@@ -58,11 +58,10 @@ app.use(express.urlencoded({ extended: true }));
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 /**
- * Las rutas de entrada son las únicas sin autenticar, y cada código cuesta un
- * bcrypt y un correo. Sin tope, cualquiera puede dejar sin acceso a los de
- * casa —cada código nuevo quema el anterior—, agotar la cuota de correo y
- * tumbar la API a base de hashes. Los topes son holgados: entrar un par de
- * veces seguidas nunca los roza.
+ * Las rutas de entrada son las únicas sin autenticar, y cada intento cuesta un
+ * bcrypt —o un correo. Sin tope, una contraseña de ocho caracteres se prueba a
+ * fuerza bruta, se agota la cuota de correo y se tumba la API a base de hashes.
+ * Los topes son holgados: entrar, o equivocarse un par de veces, nunca los roza.
  */
 const limite = (minutos: number, maximo: number) =>
   rateLimit({
@@ -71,6 +70,10 @@ const limite = (minutos: number, maximo: number) =>
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: 'Demasiados intentos seguidos. Espera un momento y vuelve a probar.' },
+    // Las pruebas entran decenas de veces seguidas desde la misma IP y agotarían
+    // el tope a mitad del fichero, dejando fallos que no son del código. El
+    // contador es lo único que se apaga; los endpoints se prueban enteros.
+    skip: () => process.env.NODE_ENV === 'test',
   });
 
 // El token renovado viaja en la respuesta de GET /me: que no se quede en
@@ -81,8 +84,12 @@ app.use('/api/auth', (_req, res, next) => {
   next();
 });
 
-app.use('/api/auth/request-code', limite(15, 10));
-app.use('/api/auth/verify-code', limite(15, 30));
+// El más apretado es el que manda correo: cuesta cuota y llena un buzón ajeno.
+app.use('/api/auth/login', limite(15, 30));
+app.use('/api/auth/crear-contrasena', limite(60, 10));
+app.use('/api/auth/olvidada', limite(60, 5));
+app.use('/api/auth/restablecer', limite(60, 20));
+app.use('/api/auth/contrasena', limite(60, 20));
 app.use('/api/auth/test-login', limite(60, 30));
 
 app.use('/api/auth', authRouter);
