@@ -386,6 +386,19 @@
   font-size: var(--t-sm);
 }
 
+/* La nota del ejercicio de ese entreno, debajo de sus series. */
+.dash-session-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--line-strong);
+  color: var(--text-muted);
+  font-size: var(--t-xs);
+  line-height: 1.6;
+  max-width: 68ch;
+  white-space: pre-wrap;
+}
+
 .dash-session-ex {
   color: var(--text-secondary);
   min-width: 0;

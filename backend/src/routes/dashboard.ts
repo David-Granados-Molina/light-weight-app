@@ -51,6 +51,7 @@ dashboardRouter.get('/', asyncHandler(async (req, res) => {
       order: e.order,
       inputTypeOverride: e.inputTypeOverride,
       supersetGroup: e.supersetGroup,
+      note: e.note,
       sets: e.sets,
     })),
   }));
