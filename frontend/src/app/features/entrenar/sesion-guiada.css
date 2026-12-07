@@ -521,6 +521,49 @@
   white-space: pre-line;
 }
 
+/* La pareja de la superserie, encima del nombre. En gris salvo el que se está
+   haciendo: la fila entera en color competiría con el título. */
+.ficha-pareja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.ficha-pareja-rotulo {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.ficha-pareja-btn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ficha-pareja-btn.es-el-de-ahora {
+  border-color: var(--accent-soft);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.ficha-pareja-cuenta {
+  font-size: 0.66rem;
+  opacity: 0.75;
+}
+
 .ficha-nombre {
   margin: 0;
   font-size: var(--t-title);

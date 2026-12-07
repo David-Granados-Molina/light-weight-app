@@ -38,6 +38,7 @@ import {
 } from '../../core/utils/format';
 import { enEspanol, EQUIPO, MUSCULO } from '../../core/models/catalogo-labels';
 import { videoEmbedUrl } from '../../core/utils/video';
+import { tramoDe } from '../../core/utils/superseries';
 import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { DatePickerPopover } from '../../shared/components/date-picker-popover/date-picker-popover';
@@ -484,6 +485,31 @@ export class SesionGuiada {
     });
   }
 
+  /* --- Superseries -------------------------------------------------------- */
+
+  private grupoDe(indice: number): number[] {
+    return tramoDe(this.ejercicios(), indice);
+  }
+
+  /** La superserie que se está haciendo ahora, o `null` si el ejercicio va solo. */
+  readonly superserie = computed(() => {
+    const indices = this.grupoDe(this.indice());
+    if (indices.length < 2) return null;
+
+    const lista = this.ejercicios();
+    return {
+      posicion: indices.indexOf(this.indice()) + 1,
+      total: indices.length,
+      miembros: indices.map((i) => ({
+        indice: i,
+        nombre: lista[i].exercise.name,
+        esElDeAhora: i === this.indice(),
+        hechas: this.hechasDe(lista[i]),
+        series: lista[i].sets.length,
+      })),
+    };
+  });
+
   /* --- Moverse por los ejercicios ---------------------------------------- */
 
   irA(indice: number): void {
@@ -550,8 +576,17 @@ export class SesionGuiada {
       }),
     );
 
-    if (estaba) this.saltarDescanso();
-    else this.arrancarDescanso();
+    if (estaba) return this.saltarDescanso();
+
+    // En superserie no se descansa entre los dos: se pasa al compañero y el
+    // descanso espera a que caiga el último de la pareja. Al acabarlo se
+    // vuelve al primero, que es por donde sigue la siguiente vuelta.
+    const grupo = this.grupoDe(this.indice());
+    const posicion = grupo.indexOf(this.indice());
+    if (posicion < grupo.length - 1) return this.irA(grupo[posicion + 1]);
+
+    this.arrancarDescanso();
+    if (grupo.length > 1) this.irA(grupo[0]);
   }
 
   anadirSerie(): void {

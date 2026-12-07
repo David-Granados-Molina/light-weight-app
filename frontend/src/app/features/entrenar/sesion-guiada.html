@@ -157,6 +157,26 @@
         }
 
         <div class="ficha-titulo-texto">
+          <!-- La pareja va encima del nombre: a mitad de superserie lo que hay
+               que saber es con cuál se alterna y por cuál se va. -->
+          @if (superserie(); as pareja) {
+            <div class="ficha-pareja">
+              <span class="ficha-pareja-rotulo">Superserie</span>
+              @for (miembro of pareja.miembros; track miembro.indice) {
+                <button
+                  type="button"
+                  class="ficha-pareja-btn"
+                  [class.es-el-de-ahora]="miembro.esElDeAhora"
+                  [attr.aria-current]="miembro.esElDeAhora ? 'true' : null"
+                  (click)="irA(miembro.indice)"
+                >
+                  {{ miembro.nombre }}
+                  <span class="ficha-pareja-cuenta lw-num">{{ miembro.hechas }}/{{ miembro.series }}</span>
+                </button>
+              }
+            </div>
+          }
+
           <h2 class="ficha-nombre" #tituloEjercicio tabindex="-1">{{ ejercicio.exercise.name }}</h2>
           @if (ejercicio.exercise.nameEn) {
             <p class="ficha-ingles">({{ ejercicio.exercise.nameEn }})</p>
