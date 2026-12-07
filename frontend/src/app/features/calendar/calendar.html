@@ -70,8 +70,17 @@
           <article class="lw-card lw-spine cal-session" [style.border-left-color]="categoryColor[s.category]">
             <h3 class="cal-session-type">{{ typeLabel[s.type] }}</h3>
             <dl class="cal-session-list">
-              @for (e of s.exercises; track e.id) {
-                <div class="cal-session-row">
+              @for (e of s.exercises; track e.id; let i = $index) {
+                @let ss = marcaSuperserie(s.exercises, i);
+                <div
+                  class="cal-session-row"
+                  [class.lw-ss]="ss !== null"
+                  [class.sigue-abajo]="ss !== null && !ss.fin"
+                  [class.viene-de-arriba]="ss !== null && !ss.inicio"
+                >
+                  @if (ss?.inicio) {
+                    <dt class="lw-ss-rotulo">Superserie</dt>
+                  }
                   <dt class="cal-session-name">{{ e.exercise.name }}</dt>
                   <dd class="cal-session-sets lw-num">{{ formatSets(e.sets, effectiveInputType(e)) }}</dd>
                   @if (e.note) {

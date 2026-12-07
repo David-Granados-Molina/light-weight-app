@@ -209,8 +209,17 @@
 
             @if (expandedId() === s.id) {
               <dl class="row-detail">
-                @for (e of s.exercises; track e.id) {
-                  <div class="detail-line">
+                @for (e of s.exercises; track e.id; let i = $index) {
+                  @let ss = marcaSuperserie(s.exercises, i);
+                  <div
+                    class="detail-line"
+                    [class.lw-ss]="ss !== null"
+                    [class.sigue-abajo]="ss !== null && !ss.fin"
+                    [class.viene-de-arriba]="ss !== null && !ss.inicio"
+                  >
+                    @if (ss?.inicio) {
+                      <dt class="lw-ss-rotulo">Superserie</dt>
+                    }
                     <dt class="detail-name">{{ e.exercise.name }}</dt>
                     <dd class="detail-sets lw-num">{{ formatSets(e.sets, effectiveInputType(e)) }}</dd>
                     @if (e.note) {

@@ -121,3 +121,44 @@ export function separarDelSiguiente<T extends ConSuperserie>(
   }
   return normalizarSuperseries(copia);
 }
+
+/** Dónde cae un ejercicio dentro de su superserie, o `null` si va suelto. */
+export interface MarcaSuperserie {
+  /** Es el primero del tramo. */
+  inicio: boolean;
+  /** Es el último del tramo. */
+  fin: boolean;
+}
+
+/**
+ * Lo que necesita una lista para dibujar la superserie como un bloque: quien
+ * no está en ninguna no lleva marca, y los de dentro saben si abren o cierran,
+ * que es lo que decide dónde empieza y acaba el corchete.
+ */
+export function marcaDe(
+  filas: readonly (ConSuperserie | undefined)[],
+  indice: number,
+): MarcaSuperserie | null {
+  const tramo = tramoDe(filas, indice);
+  if (tramo.length < 2) return null;
+  return { inicio: tramo[0] === indice, fin: tramo[tramo.length - 1] === indice };
+}
+
+/**
+ * La lista de ejercicios en una línea, con los de una superserie pegados con
+ * «+». Es la única pista que cabe en una fila cerrada, y se entiende sin
+ * leyenda: «Peso muerto + Remo · Jalón».
+ */
+export function listarEnLinea<T extends ConSuperserie>(
+  filas: readonly T[],
+  nombre: (fila: T) => string,
+): string {
+  const partes: string[] = [];
+  let i = 0;
+  while (i < filas.length) {
+    const tramo = tramoDe(filas, i);
+    partes.push(tramo.map((j) => nombre(filas[j])).join(' + '));
+    i = tramo[tramo.length - 1] + 1;
+  }
+  return partes.join(' · ');
+}

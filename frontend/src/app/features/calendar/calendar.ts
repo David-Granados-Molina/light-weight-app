@@ -5,6 +5,7 @@ import { WorkoutSession } from '../../core/models/session.model';
 import { Category } from '../../core/models/exercise.model';
 import { CATEGORY_COLOR, TYPE_LABEL } from '../../core/models/labels';
 import { DAY_LETTERS, effectiveInputType, formatSets } from '../../core/utils/format';
+import { marcaDe } from '../../core/utils/superseries';
 
 interface DayCell {
   iso: string;
@@ -39,6 +40,7 @@ export class Calendar {
   readonly typeLabel = TYPE_LABEL;
   readonly weekdayHeaders = DAY_LETTERS;
   readonly formatSets = formatSets;
+  readonly marcaSuperserie = marcaDe;
   readonly effectiveInputType = effectiveInputType;
 
   readonly monthDate = signal(startOfMonth(new Date()));

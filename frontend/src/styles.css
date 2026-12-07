@@ -685,6 +685,50 @@ img {
   flex-shrink: 0;
 }
 
+/* --- Superseries en una lista de ejercicios ---------------------------------
+   Dos ejercicios que se alternan no son dos líneas seguidas cualesquiera, así
+   que un corchete a la izquierda las lee como un bloque y el rótulo aparece
+   una sola vez, en la primera.
+
+   `--ss-hueco` lo pone cada lista: es la separación entre sus líneas. Sin ella
+   el corchete se partiría justo en los huecos, que es donde más tiene que
+   verse que siguen juntas. */
+.lw-ss {
+  position: relative;
+}
+
+/* En el margen de la tarjeta, no dentro de la línea: con cuatro series el
+   nombre del ejercicio ya va justo de sitio y no puede pagar la sangría. */
+.lw-ss::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--s-2) * -1);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: var(--r-full);
+  background: var(--accent-line);
+}
+
+.lw-ss.sigue-abajo::before {
+  bottom: calc(var(--ss-hueco, 0px) * -1);
+}
+
+.lw-ss.viene-de-arriba::before {
+  top: calc(var(--ss-hueco, 0px) * -1);
+}
+
+/* Ocupa la fila entera, encima del primer ejercicio del tramo: metido en la
+   celda del nombre le robaría el sitio y lo partiría en dos líneas. */
+.lw-ss-rotulo {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--accent-text);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+
 /* ============================================================================
    CAMPOS
    ========================================================================== */

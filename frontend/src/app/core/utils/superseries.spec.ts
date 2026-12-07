@@ -1,4 +1,6 @@
 import {
+  listarEnLinea,
+  marcaDe,
   normalizarSuperseries,
   separarDelSiguiente,
   tramoDe,
@@ -134,5 +136,51 @@ describe('separarDelSiguiente', () => {
 
   it('no hace nada si el ejercicio no está en superserie', () => {
     expect(grupos(separarDelSiguiente(lista(null, 1, 1), 0))).toEqual([null, 1, 1]);
+  });
+});
+
+describe('marcaDe', () => {
+  it('no marca al que va suelto', () => {
+    expect(marcaDe(lista(null, 1, 1), 0)).toBeNull();
+  });
+
+  it('dice quién abre y quién cierra la pareja', () => {
+    const filas = lista(1, 1);
+    expect(marcaDe(filas, 0)).toEqual({ inicio: true, fin: false });
+    expect(marcaDe(filas, 1)).toEqual({ inicio: false, fin: true });
+  });
+
+  it('el de en medio de una tri-serie no abre ni cierra', () => {
+    expect(marcaDe(lista(1, 1, 1), 1)).toEqual({ inicio: false, fin: false });
+  });
+
+  it('cada tramo abre y cierra por su cuenta aunque compartan número', () => {
+    const filas = lista(1, 1, null, 1, 1);
+    expect(marcaDe(filas, 1)).toEqual({ inicio: false, fin: true });
+    expect(marcaDe(filas, 3)).toEqual({ inicio: true, fin: false });
+  });
+});
+
+describe('listarEnLinea', () => {
+  const nombre = (f: { nombre: string }) => f.nombre;
+
+  it('separa con puntos los ejercicios sueltos', () => {
+    expect(listarEnLinea(lista(null, null), nombre)).toBe('e0 · e1');
+  });
+
+  it('pega con «+» los de una superserie', () => {
+    expect(listarEnLinea(lista(null, 1, 1, null), nombre)).toBe('e0 · e1 + e2 · e3');
+  });
+
+  it('mantiene juntos los tres de una tri-serie', () => {
+    expect(listarEnLinea(lista(1, 1, 1), nombre)).toBe('e0 + e1 + e2');
+  });
+
+  it('no junta dos tramos que comparten número sin ser seguidos', () => {
+    expect(listarEnLinea(lista(1, 1, null, 1, 1), nombre)).toBe('e0 + e1 · e2 · e3 + e4');
+  });
+
+  it('con la lista vacía no inventa nada', () => {
+    expect(listarEnLinea([], nombre)).toBe('');
   });
 });

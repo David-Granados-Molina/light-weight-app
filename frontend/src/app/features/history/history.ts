@@ -23,6 +23,7 @@ import {
   formatSets,
   relativeDayLabel,
 } from '../../core/utils/format';
+import { listarEnLinea, marcaDe } from '../../core/utils/superseries';
 import { workoutShareText } from '../../core/utils/share';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 
@@ -80,6 +81,7 @@ export class History {
   readonly relativeDayLabel = relativeDayLabel;
   readonly formatSets = formatSets;
   readonly effectiveInputType = effectiveInputType;
+  readonly marcaSuperserie = marcaDe;
   readonly todayIso = isoDate(new Date());
 
   readonly filter = signal<HistFilter>('todos');
@@ -161,7 +163,7 @@ export class History {
       typeLabel: sessionTypeLabel(s.exercises.map((e) => e.exercise.type)),
       dateLabel: relativeDayLabel(s.date),
       when: dayPhrase(s.date),
-      exercisesText: s.exercises.map((e) => e.exercise.name).join(' · '),
+      exercisesText: listarEnLinea(s.exercises, (e) => e.exercise.name),
       count: `${s.exercises.length} ejercicios`,
       /* Con la fila cerrada no hay forma de saber que hay algo escrito dentro.
          Una nota se apunta una vez y se busca semanas después: si no se anuncia,

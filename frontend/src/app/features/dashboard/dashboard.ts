@@ -11,6 +11,7 @@ import { AppAvatar } from '../../shared/components/avatar/avatar';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { sessionTypeLabel } from '../../core/models/labels';
 import { dayLetter, dayPhrase, effectiveInputType, formatSets, relativeDayLabel, todayLabel } from '../../core/utils/format';
+import { marcaDe } from '../../core/utils/superseries';
 import { workoutShareText } from '../../core/utils/share';
 
 interface WeekCheckView extends WeekBar {
@@ -72,6 +73,7 @@ export class Dashboard {
   readonly avatarId = computed(() => this.authService.currentUser()?.avatarUrl ?? null);
   readonly todayLabel = todayLabel();
   readonly formatSets = formatSets;
+  readonly marcaSuperserie = marcaDe;
   readonly effectiveInputType = effectiveInputType;
   readonly relativeDayLabel = relativeDayLabel;
 
