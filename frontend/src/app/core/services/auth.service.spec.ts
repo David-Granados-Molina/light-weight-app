@@ -263,8 +263,8 @@ describe('AuthService: el entreno a medias', () => {
     draft.added.set([EJERCICIO]);
     draft.ownerId.set(USUARIO.id);
 
-    auth.verifyCode('david@ejemplo.com', '12345678').subscribe();
-    http.expectOne('/api/auth/verify-code').flush({ token: 'token-nuevo', user: USUARIO });
+    auth.login('david@ejemplo.com', 'contrasena-larga-1').subscribe();
+    http.expectOne('/api/auth/login').flush({ token: 'token-nuevo', user: USUARIO });
 
     expect(draft.added().length).toBe(1);
   });
@@ -274,8 +274,8 @@ describe('AuthService: el entreno a medias', () => {
     draft.added.set([EJERCICIO]);
     draft.ownerId.set(USUARIO.id);
 
-    auth.verifyCode('filo@ejemplo.com', '12345678').subscribe();
-    http.expectOne('/api/auth/verify-code').flush({ token: 'token-nuevo', user: OTRO });
+    auth.login('filo@ejemplo.com', 'contrasena-larga-1').subscribe();
+    http.expectOne('/api/auth/login').flush({ token: 'token-nuevo', user: OTRO });
 
     expect(draft.added().length).toBe(0);
   });

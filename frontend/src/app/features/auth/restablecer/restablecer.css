@@ -1,0 +1,13 @@
+@import '../auth-shared.css';
+
+/* Vuelve al login; es un botón, no un enlace, así que se le quita el aspecto de
+   botón y se le deja el de enlace de .auth-inline-link. */
+.auth-back {
+  align-self: center;
+  border: 0;
+  background: transparent;
+}
+
+.auth-back:disabled {
+  opacity: 0.5;
+}

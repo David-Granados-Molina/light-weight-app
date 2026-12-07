@@ -35,13 +35,19 @@ export interface AuthResponse {
 export type MeResponse = AuthUser & { tokenRenovado?: string };
 
 /**
- * Respuesta al pedir un código.
+ * Respuesta al pedir el enlace para cambiar la contraseña.
  *
- * `delivered` es `false` cuando el servidor no tiene el correo configurado: el
- * código existe, pero está en su log y no en ningún buzón. La pantalla necesita
- * saberlo para no mandar a nadie a mirar su email.
+ * `entregado` es `false` cuando el correo no le va a llegar al usuario: o no hay
+ * dominio verificado y todo se reencamina al buzón del administrador, o no hay
+ * correo configurado y el enlace se queda en el log del servidor. La pantalla
+ * necesita saberlo para no mandar a nadie a mirar un buzón vacío.
  */
-export interface RequestCodeResponse {
-  delivered: boolean;
+export interface OlvidadaResponse {
+  entregado: boolean;
   message: string;
+}
+
+export interface CambiarContrasenaInput {
+  actual: string;
+  nueva: string;
 }

@@ -1,0 +1,92 @@
+<div class="auth">
+  <div class="auth-brand">
+    <img src="icons/light-weight-icon.png" width="34" height="34" alt="" class="auth-logo" />
+    <span class="auth-brand-name">Light Weight</span>
+  </div>
+
+  <h1 class="auth-title">Elige tu contraseña nueva</h1>
+
+  @if (faltaToken) {
+    <p class="auth-subtitle">
+      Este enlace está incompleto. Algunos programas de correo lo parten en dos al mostrarlo: prueba a copiarlo entero,
+      o pide uno nuevo.
+    </p>
+
+    <div class="auth-form">
+      <button type="button" class="lw-btn-primary lw-btn-block" (click)="irALogin()">Pedir un enlace nuevo</button>
+    </div>
+  } @else if (enlaceMuerto()) {
+    <p class="auth-subtitle">
+      {{ error() }} Los enlaces caducan en una hora y solo sirven una vez, así que pide otro y listo.
+    </p>
+
+    <div class="auth-form">
+      <button type="button" class="lw-btn-primary lw-btn-block" (click)="irALogin()">Pedir un enlace nuevo</button>
+    </div>
+  } @else {
+    <p class="auth-subtitle">Elígela y entras directo: no hace falta volver a escribirla para iniciar sesión.</p>
+
+    <form class="auth-form" (submit)="$event.preventDefault(); guardar()">
+      <div class="lw-field">
+        <label class="lw-label" for="reset-password">Contraseña</label>
+        <div class="lw-password">
+          <input
+            id="reset-password"
+            class="lw-input"
+            [type]="verPassword() ? 'text' : 'password'"
+            autocomplete="new-password"
+            autofocus
+            [value]="password()"
+            [disabled]="loading()"
+            (input)="onPasswordInput($event)"
+          />
+          <button
+            type="button"
+            class="lw-ver"
+            [attr.aria-label]="verPassword() ? 'Ocultar la contraseña' : 'Ver la contraseña'"
+            [attr.aria-pressed]="verPassword()"
+            [disabled]="loading()"
+            (click)="alternarVer()"
+          >
+            {{ verPassword() ? 'Ocultar' : 'Ver' }}
+          </button>
+        </div>
+        <p class="lw-hint">Al menos {{ minPassword }} caracteres. Cuanto más larga, mejor.</p>
+      </div>
+
+      <div class="lw-field">
+        <label class="lw-label" for="reset-repetida">Repítela</label>
+        <input
+          id="reset-repetida"
+          class="lw-input"
+          [type]="verPassword() ? 'text' : 'password'"
+          autocomplete="new-password"
+          [value]="repetida()"
+          [disabled]="loading()"
+          (input)="onRepetidaInput($event)"
+        />
+        @if (noCoinciden()) {
+          <p class="lw-hint is-warning">Las dos contraseñas no son iguales.</p>
+        }
+      </div>
+
+      @if (error()) {
+        <div class="lw-error" role="alert">{{ error() }}</div>
+      }
+
+      <button type="submit" class="lw-btn-primary lw-btn-block" [disabled]="!puedeGuardar()">
+        {{ loading() ? 'Guardando…' : 'Guardar y entrar' }}
+      </button>
+
+      <button type="button" class="auth-inline-link auth-back" [disabled]="loading()" (click)="irALogin()">
+        Volver a iniciar sesión
+      </button>
+    </form>
+  }
+</div>
+
+@if (loading()) {
+  <div class="auth-blocking">
+    <app-exercise-loader text="Guardando tu contraseña…" />
+  </div>
+}

@@ -4,7 +4,14 @@ import { Router } from '@angular/router';
 import { firstValueFrom, Observable, tap, timeout } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
 import { esTokenRechazado } from '../config/sesion.config';
-import { AuthResponse, AuthUser, MeResponse, RequestCodeResponse, UpdateProfileInput } from '../models/auth.model';
+import {
+  AuthResponse,
+  AuthUser,
+  CambiarContrasenaInput,
+  MeResponse,
+  OlvidadaResponse,
+  UpdateProfileInput,
+} from '../models/auth.model';
 import { WorkoutDraftStore } from './workout-draft.store';
 import { olvidarTodo } from './recurso';
 
@@ -75,16 +82,38 @@ export class AuthService {
     this.borrar(MOTIVO_KEY);
   }
 
-  /** Paso 1: pide que envíen un código al email. No abre sesión todavía. */
-  requestCode(email: string): Observable<RequestCodeResponse> {
-    return this.http.post<RequestCodeResponse>(`${this.baseUrl}/request-code`, { email });
+  /** Entrar con email y contraseña. */
+  login(email: string, password: string): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${this.baseUrl}/login`, { email, password })
+      .pipe(tap((res) => this.aplicarSesion(res)));
   }
 
-  /** Paso 2: el código correcto abre la sesión. */
-  verifyCode(email: string, code: string): Observable<AuthResponse> {
+  /**
+   * La primera contraseña de una cuenta que no tiene ninguna. Entra directo: la
+   * acabas de elegir, volver a escribirla no demuestra nada.
+   */
+  crearContrasena(email: string, password: string): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.baseUrl}/verify-code`, { email, code })
+      .post<AuthResponse>(`${this.baseUrl}/crear-contrasena`, { email, password })
       .pipe(tap((res) => this.aplicarSesion(res)));
+  }
+
+  /** Pide el enlace para cambiarla sin saber la anterior. No abre sesión. */
+  olvidada(email: string): Observable<OlvidadaResponse> {
+    return this.http.post<OlvidadaResponse>(`${this.baseUrl}/olvidada`, { email });
+  }
+
+  /** El enlace del correo, con la contraseña nueva. Deja la sesión abierta. */
+  restablecer(token: string, password: string): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${this.baseUrl}/restablecer`, { token, password })
+      .pipe(tap((res) => this.aplicarSesion(res)));
+  }
+
+  /** Cambiarla desde dentro, sabiendo la de ahora. No devuelve nada. */
+  cambiarContrasena(input: CambiarContrasenaInput): Observable<void> {
+    return this.http.patch<void>(`${this.baseUrl}/contrasena`, input);
   }
 
   /** Cuenta de demostración: entra directa, sin email ni código. */

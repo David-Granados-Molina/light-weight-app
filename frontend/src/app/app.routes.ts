@@ -8,6 +8,13 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
   },
+  // Sin guard, y es deliberado: `guestGuard` echaría de aquí a quien tenga la
+  // sesión abierta en el mismo móvil donde abre el correo, y `authGuard` a quien
+  // no la tenga, que es el caso normal. El permiso es el token del enlace.
+  {
+    path: 'restablecer',
+    loadComponent: () => import('./features/auth/restablecer/restablecer').then((m) => m.Restablecer),
+  },
   {
     path: 'inicio',
     canActivate: [authGuard],

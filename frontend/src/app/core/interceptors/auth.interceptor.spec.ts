@@ -88,13 +88,31 @@ describe('authInterceptor', () => {
     expect(auth.getToken()).toBeNull();
   });
 
-  it('no cierra la sesión porque un código de acceso sea incorrecto', () => {
+  it('no cierra la sesión porque la contraseña sea incorrecta', () => {
     const { http, backend, auth } = montar('token-valido');
 
-    http.post('/api/auth/verify-code', { email: 'a@b.c', code: '12345678' }).subscribe({ error: () => undefined });
+    http.post('/api/auth/login', { email: 'a@b.c', password: 'la-que-no-es' }).subscribe({ error: () => undefined });
     backend
-      .expectOne('/api/auth/verify-code')
-      .flush({ error: 'El código no es correcto.' }, { status: 401, statusText: 'Unauthorized' });
+      .expectOne('/api/auth/login')
+      .flush({ error: 'La contraseña no es correcta.' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(auth.getToken()).toBe('token-valido');
+  });
+
+  /**
+   * El caso que más duele si se hace mal: equivocarse al teclear la contraseña
+   * actual en el perfil devuelve un 401 con la sesión perfectamente válida. Si
+   * ese 401 cerrara la sesión, un dedo torpe te echaría de la aplicación.
+   */
+  it('no cierra la sesión al fallar la contraseña actual en el perfil', () => {
+    const { http, backend, auth } = montar('token-valido');
+
+    http
+      .patch('/api/auth/contrasena', { actual: 'me-la-invento', nueva: 'contrasena-larga-1' })
+      .subscribe({ error: () => undefined });
+    backend
+      .expectOne('/api/auth/contrasena')
+      .flush({ error: 'La contraseña actual no es correcta.' }, { status: 401, statusText: 'Unauthorized' });
 
     expect(auth.getToken()).toBe('token-valido');
   });

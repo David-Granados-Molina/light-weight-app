@@ -1,15 +1,5 @@
 @import '../auth-shared.css';
 
-/* El código es lo único que hay que teclear en esta pantalla: se le da tamaño de
-   dato, no de campo de formulario, y separación entre dígitos para poder
-   contrastarlo de un vistazo con el del email. */
-.auth-code-input {
-  font-size: var(--t-display);
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-align: center;
-}
-
 .auth-email {
   color: var(--text);
   font-weight: 600;
@@ -21,9 +11,8 @@
   font-size: var(--t-sm);
 }
 
-/* El aviso de que el correo no salió no es un error —el código existe— pero
-   tampoco es una confirmación: va en el color de acento, que aquí significa
-   "atiende a esto". */
+/* Lo que se espera que pase no es un error, pero tampoco una confirmación: va en
+   el color de acento, que aquí significa "atiende a esto". */
 .auth-notice.is-warning {
   color: var(--accent-text);
   font-weight: 550;

@@ -4,16 +4,18 @@
     <span class="auth-brand-name">Light Weight</span>
   </div>
 
-  @if (step() === 'email') {
+  @if (paso() === 'entrar') {
     <h1 class="auth-title">Iniciar sesión</h1>
-    <p class="auth-subtitle">Escribe tu email y te enviamos un código de acceso.</p>
+    <p class="auth-subtitle">Entra con tu email y tu contraseña.</p>
     @if (sesionRechazada()) {
       <p class="auth-notice is-warning">
         Tu sesión caducó y hay que volver a entrar.@if (entrenoAMedias()) { El entreno que tenías a medias sigue guardado. }
       </p>
     }
 
-    <div class="auth-form">
+    <!-- Un <form> de verdad y no un div: es lo que hace que el navegador y el
+         gestor de contraseñas ofrezcan guardarla y rellenarla luego. -->
+    <form class="auth-form" (submit)="$event.preventDefault(); entrar()">
       <div class="lw-field">
         <label class="lw-label" for="login-email">Email</label>
         <input
@@ -21,20 +23,49 @@
           class="lw-input"
           type="email"
           placeholder="tucorreo@ejemplo.com"
-          autocomplete="email"
+          autocomplete="username"
           [value]="email()"
           [disabled]="loading()"
           (input)="onEmailInput($event)"
-          (keydown.enter)="requestCode()"
         />
+      </div>
+
+      <div class="lw-field">
+        <label class="lw-label" for="login-password">Contraseña</label>
+        <div class="lw-password">
+          <input
+            id="login-password"
+            class="lw-input"
+            [type]="verPassword() ? 'text' : 'password'"
+            placeholder="Tu contraseña"
+            autocomplete="current-password"
+            [value]="password()"
+            [disabled]="loading()"
+            (input)="onPasswordInput($event)"
+          />
+          <button
+            type="button"
+            class="lw-ver"
+            [attr.aria-label]="verPassword() ? 'Ocultar la contraseña' : 'Ver la contraseña'"
+            [attr.aria-pressed]="verPassword()"
+            [disabled]="loading()"
+            (click)="alternarVer()"
+          >
+            {{ verPassword() ? 'Ocultar' : 'Ver' }}
+          </button>
+        </div>
       </div>
 
       @if (error()) {
         <div class="lw-error" role="alert">{{ error() }}</div>
       }
 
-      <button type="button" class="lw-btn-primary lw-btn-block" [disabled]="!canRequest()" (click)="requestCode()">
-        {{ loading() ? 'Enviando…' : 'Enviar código' }}
+      <button type="submit" class="lw-btn-primary lw-btn-block" [disabled]="!puedeEntrar()">
+        {{ loading() ? 'Entrando…' : 'Entrar' }}
+      </button>
+
+      <button type="button" class="auth-inline-link auth-back" [disabled]="loading()" (click)="irAOlvidada()">
+        He olvidado mi contraseña
       </button>
 
       <div class="auth-divider">o</div>
@@ -42,64 +73,136 @@
       <button type="button" class="lw-btn-secondary lw-btn-block" [disabled]="loading()" (click)="loginAsTestUser()">
         Acceder como test
       </button>
-    </div>
-  } @else {
-    <h1 class="auth-title">Tu código de acceso</h1>
-    @if (delivered()) {
-      <p class="auth-subtitle">
-        Hemos enviado un código de 8 dígitos a <strong class="auth-email">{{ email() }}</strong>. Caduca en 10 minutos.
-      </p>
-    } @else {
-      <!-- Sin correo configurado el código está en el log del servidor, no en un
-           buzón: se dice así en vez de mandar a nadie a mirar su email. -->
-      <p class="auth-subtitle">
-        Tu código de 8 dígitos ya está generado, pero el envío de correos todavía no está activo. Pídeselo al
-        administrador. Caduca en 10 minutos.
-      </p>
+    </form>
+  } @else if (paso() === 'crear') {
+    <h1 class="auth-title">Elige tu contraseña</h1>
+    <p class="auth-subtitle">
+      Es la primera vez que entras con contraseña en
+      <strong class="auth-email">{{ email() }}</strong>. Elígela y la usarás a partir de ahora.
+    </p>
+    @if (notice(); as mensaje) {
+      <p class="auth-notice">{{ mensaje }}</p>
     }
 
-    <div class="auth-form">
+    <form class="auth-form" (submit)="$event.preventDefault(); crear()">
       <div class="lw-field">
-        <label class="lw-label" for="login-code">Código</label>
-        <!-- inputmode numérico para que en el móvil salga el teclado de dígitos, y
-             one-time-code para que iOS y Android lo ofrezcan desde la notificación. -->
-        <input
-          #codeInput
-          id="login-code"
-          class="lw-input auth-code-input lw-num"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="8"
-          placeholder="00000000"
-          [value]="code()"
-          [disabled]="loading()"
-          (input)="onCodeInput($event)"
-          (keydown.enter)="verifyCode()"
-        />
+        <label class="lw-label" for="crear-password">Contraseña</label>
+        <div class="lw-password">
+          <input
+            #passwordInput
+            id="crear-password"
+            class="lw-input"
+            [type]="verPassword() ? 'text' : 'password'"
+            autocomplete="new-password"
+            [value]="password()"
+            [disabled]="loading()"
+            (input)="onPasswordInput($event)"
+          />
+          <button
+            type="button"
+            class="lw-ver"
+            [attr.aria-label]="verPassword() ? 'Ocultar la contraseña' : 'Ver la contraseña'"
+            [attr.aria-pressed]="verPassword()"
+            [disabled]="loading()"
+            (click)="alternarVer()"
+          >
+            {{ verPassword() ? 'Ocultar' : 'Ver' }}
+          </button>
+        </div>
+        <p class="lw-hint">Al menos {{ minPassword }} caracteres. Cuanto más larga, mejor.</p>
       </div>
 
-      @if (notice(); as message) {
-        <p class="auth-notice" [class.is-warning]="!delivered()">{{ message }}</p>
-      }
+      <div class="lw-field">
+        <label class="lw-label" for="crear-repetida">Repítela</label>
+        <input
+          id="crear-repetida"
+          class="lw-input"
+          [type]="verPassword() ? 'text' : 'password'"
+          autocomplete="new-password"
+          [value]="repetida()"
+          [disabled]="loading()"
+          (input)="onRepetidaInput($event)"
+        />
+        @if (noCoinciden()) {
+          <p class="lw-hint is-warning">Las dos contraseñas no son iguales.</p>
+        }
+      </div>
 
       @if (error()) {
         <div class="lw-error" role="alert">{{ error() }}</div>
       }
 
-      <button type="button" class="lw-btn-primary lw-btn-block" [disabled]="!canVerify()" (click)="verifyCode()">
-        {{ loading() ? 'Entrando…' : 'Entrar' }}
+      <button type="submit" class="lw-btn-primary lw-btn-block" [disabled]="!puedeCrear()">
+        {{ loading() ? 'Guardando…' : 'Crear contraseña y entrar' }}
       </button>
 
-      <button type="button" class="auth-inline-link auth-back" [disabled]="loading()" (click)="backToEmail()">
-        Usar otro email o pedir un código nuevo
+      <button type="button" class="auth-inline-link auth-back" [disabled]="loading()" (click)="volverAEntrar()">
+        Usar otro email
       </button>
-    </div>
+    </form>
+  } @else {
+    <h1 class="auth-title">Cambiar la contraseña</h1>
+
+    @if (notice(); as mensaje) {
+      <!-- Ya se ha pedido: lo único que queda es ir al correo, así que el
+           formulario desaparece y no invita a pedirlo otra vez. -->
+      <p class="auth-notice" [class.is-warning]="!entregado()">{{ mensaje }}</p>
+      @if (entregado()) {
+        <p class="auth-subtitle">
+          Mira el buzón de <strong class="auth-email">{{ email() }}</strong>. El enlace caduca en una hora y solo sirve
+          una vez.
+        </p>
+      } @else {
+        <p class="auth-subtitle">
+          El envío de correos a cada usuario todavía no está activo, así que el enlace lo tiene el administrador. El
+          enlace caduca en una hora y solo sirve una vez.
+        </p>
+      }
+
+      <div class="auth-form">
+        <button type="button" class="lw-btn-secondary lw-btn-block" [disabled]="loading()" (click)="volverAEntrar()">
+          Volver a iniciar sesión
+        </button>
+      </div>
+    } @else {
+      <p class="auth-subtitle">
+        Escribe tu email y te enviamos un enlace para elegir una contraseña nueva. La de ahora sigue valiendo hasta que
+        la cambies.
+      </p>
+
+      <form class="auth-form" (submit)="$event.preventDefault(); pedirEnlace()">
+        <div class="lw-field">
+          <label class="lw-label" for="olvidada-email">Email</label>
+          <input
+            id="olvidada-email"
+            class="lw-input"
+            type="email"
+            placeholder="tucorreo@ejemplo.com"
+            autocomplete="username"
+            [value]="email()"
+            [disabled]="loading()"
+            (input)="onEmailInput($event)"
+          />
+        </div>
+
+        @if (error()) {
+          <div class="lw-error" role="alert">{{ error() }}</div>
+        }
+
+        <button type="submit" class="lw-btn-primary lw-btn-block" [disabled]="!puedePedirEnlace()">
+          {{ loading() ? 'Enviando…' : 'Enviarme el enlace' }}
+        </button>
+
+        <button type="button" class="auth-inline-link auth-back" [disabled]="loading()" (click)="volverAEntrar()">
+          Volver a iniciar sesión
+        </button>
+      </form>
+    }
   }
 </div>
 
 @if (loading()) {
   <div class="auth-blocking">
-    <app-exercise-loader [text]="step() === 'email' ? 'Enviando el código…' : 'Iniciando sesión…'" />
+    <app-exercise-loader [text]="textoDeEspera()" />
   </div>
 }

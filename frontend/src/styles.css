@@ -783,6 +783,63 @@ img {
   cursor: not-allowed;
 }
 
+/* --- Campo de contraseña --------------------------------------------------- */
+
+/* Envuelve un .lw-input y su botón de ver/ocultar. El ancho reservado lo decide
+   la palabra más larga ("Ocultar") y no el estado actual: si cambiara con el
+   texto, el cursor daría un salto cada vez que se pulsa. */
+.lw-password {
+  --lw-ver: 78px;
+  position: relative;
+}
+
+.lw-password .lw-input {
+  padding-right: var(--lw-ver);
+}
+
+/* Dentro del campo y pegado al borde derecho, no debajo: es una acción sobre lo
+   que se está escribiendo, y en el móvil tiene que caber junto al teclado. */
+.lw-ver {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: calc(var(--lw-ver) - 1px);
+  border: 0;
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+  font-weight: 550;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease-out);
+}
+
+.lw-ver:hover:not(:disabled) {
+  color: var(--accent-text);
+}
+
+.lw-ver:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Texto de ayuda de un campo. Pegado a él y no separado como un párrafo:
+   pertenece al campo de arriba, y con el hueco del formulario entero parecería
+   estar hablando del de abajo. */
+.lw-hint {
+  margin-top: calc(var(--s-1) * -1);
+  color: var(--text-muted);
+  font-size: var(--t-xs);
+}
+
+/* Lo que se espera que pase no es un error, pero tampoco una confirmación: va en
+   el color de acento, que aquí significa "atiende a esto". */
+.lw-hint.is-warning {
+  color: var(--accent-text);
+  font-weight: 550;
+}
+
 /* El control nativo de fecha y el de select llegan en blanco si no se estilan
    explícitamente. */
 .lw-select {
