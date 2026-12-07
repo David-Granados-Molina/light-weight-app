@@ -11,6 +11,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { RoutineService } from '../../core/services/routine.service';
 import { Routine } from '../../core/models/routine.model';
 import { CATEGORY_COLOR, CATEGORY_LABEL } from '../../core/models/labels';
+import { listarEnLinea } from '../../core/utils/superseries';
 import { routineShareText } from '../../core/utils/share';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { RoutineCopyDialog } from '../../shared/components/routine-copy-dialog/routine-copy-dialog';
@@ -91,7 +92,7 @@ export class RoutinesList {
       id: r.id,
       name: r.name,
       category: r.category,
-      exercisesText: r.exercises.map((e) => e.exercise.name).join(' · '),
+      exercisesText: listarEnLinea(r.exercises, (e) => e.exercise.name),
       count: r.exercises.length,
     })),
   );
