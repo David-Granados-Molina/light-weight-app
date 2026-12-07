@@ -163,8 +163,12 @@
      silueta se queda siempre pegado al otro extremo. */
   min-width: 0;
   flex: 1;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 0 var(--gutter);
+  /* El carril recorta lo que se sale de él, y los puntos lo llenan justo: sin
+     este hueco de sobra los círculos salen con la coronilla plana, y al que
+     está en pantalla se le corta el filete por arriba y por abajo. Los
+     márgenes negativos lo devuelven a su sitio. */
+  margin: -3px calc(var(--gutter) * -1);
+  padding: 3px var(--gutter);
   overflow-x: auto;
   scrollbar-width: none;
 }
