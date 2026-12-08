@@ -111,415 +111,37 @@
     </div>
   }
 
-  @if (actual(); as ejercicio) {
-    <article class="ficha">
-      <div class="ficha-titulo">
-        @if (!previaAbierta() && (videoActual() || ejercicio.exercise.imageUrl)) {
-          <!-- Plegado, el dibujo no desaparece: se queda de miniatura pegado al
-               nombre, que es donde se busca "¡ah, este!" al cambiar de
-               ejercicio, y vuelve a lo grande tocando encima. -->
-          <button
-            type="button"
-            class="ficha-miniatura"
-            aria-label="Ver cómo se hace el ejercicio"
-            [attr.aria-expanded]="false"
-            (click)="alternarPrevia()"
-          >
-            <!-- Con vídeo, el triángulo y no la foto: la miniatura promete lo
-                 que sale al tocarla, y lo que sale es el vídeo. -->
-            @if (!videoActual() && ejercicio.exercise.imageUrl) {
-              <img [src]="ejercicio.exercise.imageUrl" alt="" loading="lazy" decoding="async" />
-            } @else {
-              <svg
-                class="miniatura-play"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M9 7.5l9 4.5-9 4.5z" />
-              </svg>
-            }
+  @if (vista(); as v) {
+    <div
+      class="ficha-pila"
+      appDeslizaFicha
+      [hayAnterior]="v.indice > 0"
+      [haySiguiente]="v.indice < ejercicios().length - 1"
+      (pideVecina)="pedirVecina($event)"
+      (aAnterior)="anterior()"
+      (aSiguiente)="siguiente()"
+    >
+      <article class="ficha">
+        <ng-container *ngTemplateOutlet="cuerpoFicha; context: { $implicit: v }" />
+      </article>
 
-            <span class="ficha-desplegar" aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-              </svg>
-            </span>
-          </button>
-        }
-
-        <div class="ficha-titulo-texto">
-          <!-- La pareja va encima del nombre: a mitad de superserie lo que hay
-               que saber es con cuál se alterna y por cuál se va. -->
-          @if (superserie(); as pareja) {
-            <div class="ficha-pareja">
-              <span class="ficha-pareja-rotulo">Superserie</span>
-              @for (miembro of pareja.miembros; track miembro.indice) {
-                <button
-                  type="button"
-                  class="ficha-pareja-btn"
-                  [class.es-el-de-ahora]="miembro.esElDeAhora"
-                  [attr.aria-current]="miembro.esElDeAhora ? 'true' : null"
-                  (click)="irA(miembro.indice)"
-                >
-                  {{ miembro.nombre }}
-                  <span class="ficha-pareja-cuenta lw-num">{{ miembro.hechas }}/{{ miembro.series }}</span>
-                </button>
-              }
-            </div>
-          }
-
-          <h2 class="ficha-nombre" #tituloEjercicio tabindex="-1">{{ ejercicio.exercise.name }}</h2>
-          @if (ejercicio.exercise.nameEn) {
-            <p class="ficha-ingles">({{ ejercicio.exercise.nameEn }})</p>
-          }
-        </div>
-
-        <!-- Tres puntos y no una papelera: borrar no es lo único que se le
-             hace a un ejercicio a mitad de entreno, y era lo único que la
-             cabecera dejaba hacer. -->
-        <button
-          type="button"
-          class="ficha-mas"
-          aria-haspopup="dialog"
-          [attr.aria-expanded]="menuEjercicio()"
-          [attr.aria-label]="'Opciones de ' + ejercicio.exercise.name"
-          (click)="menuEjercicio.set(true)"
+      <!-- La de al lado, mientras dura el arrastre: entra por el borde contrario
+           al que se va la de ahora, igual que al pasar una página. Es decorado y
+           no se toca ni se lee: para moverse están los botones y los puntos. -->
+      @if (vistaVecina(); as vecina) {
+        <article
+          class="ficha ficha-vecina"
+          [class.es-siguiente]="rumboVecina() === 1"
+          [class.es-anterior]="rumboVecina() === -1"
+          aria-hidden="true"
+          inert
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="5" cy="12" r="1.8" />
-            <circle cx="12" cy="12" r="1.8" />
-            <circle cx="19" cy="12" r="1.8" />
-          </svg>
-        </button>
-      </div>
-
-      @if (calentamiento()) {
-        <button type="button" class="ficha-calentamiento" (click)="calentamientoAbierto.set(true)">
-          Ver el calentamiento de la rutina
-        </button>
+          <ng-container
+            *ngTemplateOutlet="cuerpoFicha; context: { $implicit: vecina, esVecina: true }"
+          />
+        </article>
       }
-
-      @if (previaAbierta() && (videoActual() || ejercicio.exercise.imageUrl)) {
-        <div class="ficha-medios">
-          @if (videoActual(); as video) {
-            <div class="ficha-video">
-              <iframe
-                [src]="video"
-                title="Cómo se hace el ejercicio"
-                loading="lazy"
-                referrerpolicy="strict-origin-when-cross-origin"
-                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen
-              ></iframe>
-            </div>
-          } @else {
-            <img
-              class="ficha-foto"
-              [src]="ejercicio.exercise.imageUrl"
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
-          }
-
-          <!-- Dentro del dibujo y en oscuro: una barra de botón debajo partía
-               la ficha en dos, y el icono tiene que leerse igual sobre una foto
-               clara que sobre un vídeo en negro. -->
-          <button
-            type="button"
-            class="ficha-plegar"
-            aria-label="Minimizar el dibujo del ejercicio"
-            [attr.aria-expanded]="true"
-            (click)="alternarPrevia()"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
-            </svg>
-          </button>
-        </div>
-      }
-
-      <div class="ficha-resumen">
-        <dl class="ficha-datos">
-          @if (plan(); as plan) {
-            <div class="dato">
-              <dt>Plan</dt>
-              <dd>{{ plan }}</dd>
-            </div>
-          }
-          @if (mejorTexto(); as mejor) {
-            <div class="dato">
-              <dt>Mejor</dt>
-              <dd>{{ mejor }}</dd>
-            </div>
-          }
-        </dl>
-
-        <!-- El material sale del listado de datos y pasa a chip: es una
-             etiqueta de una palabra, y como "dato" con su rótulo encima
-             ocupaba dos renglones para decir "Barra". Los músculos ya no están
-             aquí: los dice la silueta, que además señala dónde caen. -->
-        <ul class="ficha-chips">
-          @if (ejercicio.exercise.equipment) {
-            <li class="ficha-chip chip-material">
-              {{ equipoLabel(ejercicio.exercise.equipment) }}
-            </li>
-          }
-        </ul>
-      </div>
-
-      @if (ultimaVezTexto(); as ultima) {
-        <section class="ficha-ultima" aria-labelledby="ultima-titulo">
-          <header class="ultima-cabecera">
-            <h3 class="ultima-rotulo" id="ultima-titulo">Última vez</h3>
-            <p class="ultima-fecha">{{ ultima }}</p>
-          </header>
-
-          <table class="ultima-tabla">
-            <caption class="lw-sr-only">
-              Lo que se hizo en este ejercicio la última vez
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col"><span class="lw-sr-only">Serie</span></th>
-                @for (columna of columnas(); track columna.campo) {
-                  <th scope="col">{{ columna.etiqueta }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (fila of ultimaVezFilas(); track fila.numero) {
-                <tr>
-                  <th scope="row">{{ fila.numero }}</th>
-                  @for (valor of fila.valores; track $index) {
-                    <td>{{ valor }}</td>
-                  }
-                </tr>
-              }
-            </tbody>
-          </table>
-        </section>
-      }
-
-      @if (ejercicio.description) {
-        <section class="ficha-descripcion">
-          <h3 class="ficha-descripcion-rotulo">Descripción del ejercicio</h3>
-          <p class="ficha-consejo">{{ ejercicio.description }}</p>
-        </section>
-      }
-
-      <!-- Las series -->
-      <!-- Cuántas columnas tiene cada serie depende del modo del ejercicio. -->
-      <div class="series" [style.--columnas]="columnas().length">
-        <div class="series-cabecera" aria-hidden="true">
-          <span class="col-num"></span>
-          <div class="serie-campos">
-            @for (columna of columnas(); track columna.campo) {
-              <span class="col-etiqueta">{{ columna.etiqueta }}</span>
-            }
-          </div>
-          <span class="col-check"></span>
-        </div>
-
-        @for (serie of ejercicio.sets; track $index; let i = $index) {
-          <div class="serie-fila">
-            <div class="serie-pista">
-              <span class="pista-accion pista-borrar" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />
-                </svg>
-              </span>
-              <span class="pista-accion pista-copiar" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <rect x="9" y="9" width="11" height="11" rx="2" />
-                  <path d="M5 15V5a2 2 0 0 1 2-2h8" />
-                </svg>
-              </span>
-
-              <div
-                class="serie"
-                appDeslizable
-                (haciaIzquierda)="borrarSerie(i)"
-                (haciaDerecha)="copiarSerie(i)"
-              >
-                <button
-                  type="button"
-                  #numSerie
-                  class="col-num"
-                  [class.num-hecha]="serie.hecha"
-                  aria-haspopup="menu"
-                  [attr.aria-expanded]="menuSerie() === i"
-                  [attr.aria-label]="'Opciones de la serie ' + (i + 1)"
-                  (click)="alternarMenu(i)"
-                >
-                  {{ i + 1 }}
-                </button>
-
-                <div class="serie-campos">
-                  @for (columna of columnas(); track columna.campo) {
-                    <div class="campo">
-                      <app-number-wheel
-                        compact
-                        [min]="0"
-                        [max]="columna.max"
-                        [step]="columna.paso"
-                        [decimals]="columna.decimales"
-                        [label]="columna.etiqueta"
-                        [value]="valorDe(serie, columna.campo)"
-                        (valueChange)="fijar(i, columna, $event)"
-                      />
-                    </div>
-                  }
-                </div>
-
-                <button
-                  type="button"
-                  class="col-check"
-                  [class.check-hecha]="serie.hecha"
-                  [attr.aria-pressed]="!!serie.hecha"
-                  [attr.aria-label]="'Marcar la serie ' + (i + 1) + ' como hecha'"
-                  (click)="marcar(i)"
-                >
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="3"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 13l4.5 4.5L19 7" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            @if (menuSerie() === i) {
-              <div
-                class="serie-menu"
-                role="menu"
-                [attr.aria-label]="'Opciones de la serie ' + (i + 1)"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="serie-menu-opcion"
-                  (click)="copiarSerie(i)"
-                >
-                  Copiar abajo
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="serie-menu-opcion opcion-borrar"
-                  [disabled]="ejercicio.sets.length < 2"
-                  (click)="borrarSerie(i)"
-                >
-                  Borrar serie
-                </button>
-              </div>
-            }
-          </div>
-        }
-
-        <button type="button" class="series-anadir" (click)="anadirSerie()">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.6"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Añadir serie
-        </button>
-
-        <p class="series-pista">
-          Desliza una serie a la izquierda para borrarla o a la derecha para copiarla abajo, o toca
-          su número.
-        </p>
-      </div>
-
-      <nav class="ses-mover" aria-label="Cambiar de ejercicio">
-        <button type="button" class="mover" [disabled]="indice() === 0" (click)="anterior()">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-          Anterior
-        </button>
-        <button
-          type="button"
-          class="mover"
-          [disabled]="indice() >= ejercicios().length - 1"
-          (click)="siguiente()"
-        >
-          Siguiente
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </button>
-      </nav>
-    </article>
+    </div>
   } @else {
     <p class="ses-vacio">Entreno libre. Añade el primer ejercicio para empezar.</p>
   }
@@ -871,3 +493,410 @@
 @if (resumenFinal(); as resumen) {
   <app-resumen-final [resumen]="resumen" (cerrado)="cerrarResumen()" />
 }
+
+<!-- La ficha de un ejercicio. Se pinta dos veces mientras se arrastra, una con
+     el de ahora y otra con el de al lado, y por eso todo lo que enseña llega en
+     `v` en vez de leerse del índice actual. -->
+<ng-template #cuerpoFicha let-v let-esVecina="esVecina">
+  <div class="ficha-titulo">
+    @if (!previaAbierta() && (v.video || v.ejercicio.exercise.imageUrl)) {
+      <!-- Plegado, el dibujo no desaparece: se queda de miniatura pegado al
+           nombre, que es donde se busca "¡ah, este!" al cambiar de
+           ejercicio, y vuelve a lo grande tocando encima. -->
+      <button
+        type="button"
+        class="ficha-miniatura"
+        aria-label="Ver cómo se hace el ejercicio"
+        [attr.aria-expanded]="false"
+        (click)="alternarPrevia()"
+      >
+        <!-- Con vídeo, el triángulo y no la foto: la miniatura promete lo
+             que sale al tocarla, y lo que sale es el vídeo. -->
+        @if (!v.video && v.ejercicio.exercise.imageUrl) {
+          <img [src]="v.ejercicio.exercise.imageUrl" alt="" loading="lazy" decoding="async" />
+        } @else {
+          <svg class="miniatura-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M9 7.5l9 4.5-9 4.5z" />
+          </svg>
+        }
+
+        <span class="ficha-desplegar" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+          </svg>
+        </span>
+      </button>
+    }
+
+    <div class="ficha-titulo-texto">
+      <!-- La pareja va encima del nombre: a mitad de superserie lo que hay
+           que saber es con cuál se alterna y por cuál se va. -->
+      @if (v.superserie; as pareja) {
+        <div class="ficha-pareja">
+          <span class="ficha-pareja-rotulo">Superserie</span>
+          @for (miembro of pareja.miembros; track miembro.indice) {
+            <button
+              type="button"
+              class="ficha-pareja-btn"
+              [class.es-el-de-ahora]="miembro.esElDeAhora"
+              [attr.aria-current]="miembro.esElDeAhora ? 'true' : null"
+              (click)="irA(miembro.indice)"
+            >
+              {{ miembro.nombre }}
+              <span class="ficha-pareja-cuenta lw-num"
+                >{{ miembro.hechas }}/{{ miembro.series }}</span
+              >
+            </button>
+          }
+        </div>
+      }
+
+      <h2 class="ficha-nombre" #tituloEjercicio tabindex="-1">
+        {{ v.ejercicio.exercise.name }}
+      </h2>
+      @if (v.ejercicio.exercise.nameEn) {
+        <p class="ficha-ingles">({{ v.ejercicio.exercise.nameEn }})</p>
+      }
+    </div>
+
+    <!-- Tres puntos y no una papelera: borrar no es lo único que se le
+         hace a un ejercicio a mitad de entreno, y era lo único que la
+         cabecera dejaba hacer. -->
+    <button
+      type="button"
+      class="ficha-mas"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="menuEjercicio()"
+      [attr.aria-label]="'Opciones de ' + v.ejercicio.exercise.name"
+      (click)="menuEjercicio.set(true)"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="5" cy="12" r="1.8" />
+        <circle cx="12" cy="12" r="1.8" />
+        <circle cx="19" cy="12" r="1.8" />
+      </svg>
+    </button>
+  </div>
+
+  @if (calentamiento()) {
+    <button type="button" class="ficha-calentamiento" (click)="calentamientoAbierto.set(true)">
+      Ver el calentamiento de la rutina
+    </button>
+  }
+
+  @if (previaAbierta() && (v.video || v.ejercicio.exercise.imageUrl)) {
+    <div class="ficha-medios">
+      @if (v.video; as video) {
+        <div class="ficha-video">
+          <iframe
+            [src]="video"
+            title="Cómo se hace el ejercicio"
+            loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
+      } @else {
+        <img
+          class="ficha-foto"
+          [src]="v.ejercicio.exercise.imageUrl"
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
+      }
+
+      <!-- Dentro del dibujo y en oscuro: una barra de botón debajo partía
+           la ficha en dos, y el icono tiene que leerse igual sobre una foto
+           clara que sobre un vídeo en negro. -->
+      <button
+        type="button"
+        class="ficha-plegar"
+        aria-label="Minimizar el dibujo del ejercicio"
+        [attr.aria-expanded]="true"
+        (click)="alternarPrevia()"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+        </svg>
+      </button>
+    </div>
+  }
+
+  <div class="ficha-resumen">
+    <dl class="ficha-datos">
+      @if (v.plan; as plan) {
+        <div class="dato">
+          <dt>Plan</dt>
+          <dd>{{ plan }}</dd>
+        </div>
+      }
+      @if (v.mejor; as mejor) {
+        <div class="dato">
+          <dt>Mejor</dt>
+          <dd>{{ mejor }}</dd>
+        </div>
+      }
+    </dl>
+
+    <!-- El material sale del listado de datos y pasa a chip: es una
+         etiqueta de una palabra, y como "dato" con su rótulo encima
+         ocupaba dos renglones para decir "Barra". Los músculos ya no están
+         aquí: los dice la silueta, que además señala dónde caen. -->
+    <ul class="ficha-chips">
+      @if (v.ejercicio.exercise.equipment) {
+        <li class="ficha-chip chip-material">
+          {{ equipoLabel(v.ejercicio.exercise.equipment) }}
+        </li>
+      }
+    </ul>
+  </div>
+
+  @if (v.ultimaTexto; as ultima) {
+    <section class="ficha-ultima" aria-labelledby="ultima-titulo">
+      <header class="ultima-cabecera">
+        <h3 class="ultima-rotulo" id="ultima-titulo">Última vez</h3>
+        <p class="ultima-fecha">{{ ultima }}</p>
+      </header>
+
+      <table class="ultima-tabla">
+        <caption class="lw-sr-only">
+          Lo que se hizo en este ejercicio la última vez
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col"><span class="lw-sr-only">Serie</span></th>
+            @for (columna of v.columnas; track columna.campo) {
+              <th scope="col">{{ columna.etiqueta }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of v.ultimaFilas; track fila.numero) {
+            <tr>
+              <th scope="row">{{ fila.numero }}</th>
+              @for (valor of fila.valores; track $index) {
+                <td>{{ valor }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (v.ejercicio.description) {
+    <section class="ficha-descripcion">
+      <h3 class="ficha-descripcion-rotulo">Descripción del ejercicio</h3>
+      <p class="ficha-consejo">{{ v.ejercicio.description }}</p>
+    </section>
+  }
+
+  <!-- Las series -->
+  <!-- Cuántas columnas tiene cada serie depende del modo del ejercicio. -->
+  <div class="series" [style.--columnas]="v.columnas.length">
+    <div class="series-cabecera" aria-hidden="true">
+      <span class="col-num"></span>
+      <div class="serie-campos">
+        @for (columna of v.columnas; track columna.campo) {
+          <span class="col-etiqueta">{{ columna.etiqueta }}</span>
+        }
+      </div>
+      <span class="col-check"></span>
+    </div>
+
+    @for (serie of v.ejercicio.sets; track $index; let i = $index) {
+      <div class="serie-fila">
+        <div class="serie-pista">
+          <span class="pista-accion pista-borrar" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />
+            </svg>
+          </span>
+          <span class="pista-accion pista-copiar" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+            </svg>
+          </span>
+
+          <div
+            class="serie"
+            appDeslizable
+            (haciaIzquierda)="borrarSerie(i)"
+            (haciaDerecha)="copiarSerie(i)"
+          >
+            <button
+              type="button"
+              #numSerie
+              class="col-num"
+              [class.num-hecha]="serie.hecha"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="!esVecina && menuSerie() === i"
+              [attr.aria-label]="'Opciones de la serie ' + (i + 1)"
+              (click)="alternarMenu(i)"
+            >
+              {{ i + 1 }}
+            </button>
+
+            <div class="serie-campos">
+              @for (columna of v.columnas; track columna.campo) {
+                <div class="campo">
+                  <app-number-wheel
+                    compact
+                    [min]="0"
+                    [max]="columna.max"
+                    [step]="columna.paso"
+                    [decimals]="columna.decimales"
+                    [label]="columna.etiqueta"
+                    [value]="valorDe(serie, columna.campo)"
+                    (valueChange)="fijar(i, columna, $event)"
+                  />
+                </div>
+              }
+            </div>
+
+            <button
+              type="button"
+              class="col-check"
+              [class.check-hecha]="serie.hecha"
+              [attr.aria-pressed]="!!serie.hecha"
+              [attr.aria-label]="'Marcar la serie ' + (i + 1) + ' como hecha'"
+              (click)="marcar(i)"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 13l4.5 4.5L19 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        @if (!esVecina && menuSerie() === i) {
+          <div class="serie-menu" role="menu" [attr.aria-label]="'Opciones de la serie ' + (i + 1)">
+            <button
+              type="button"
+              role="menuitem"
+              class="serie-menu-opcion"
+              (click)="copiarSerie(i)"
+            >
+              Copiar abajo
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="serie-menu-opcion opcion-borrar"
+              [disabled]="v.ejercicio.sets.length < 2"
+              (click)="borrarSerie(i)"
+            >
+              Borrar serie
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    <button type="button" class="series-anadir" (click)="anadirSerie()">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+      Añadir serie
+    </button>
+
+    <p class="series-pista">
+      Desliza una serie a la izquierda para borrarla o a la derecha para copiarla abajo, o toca su
+      número.
+    </p>
+  </div>
+
+  <nav class="ses-mover" aria-label="Cambiar de ejercicio">
+    <button type="button" class="mover" [disabled]="v.indice === 0" (click)="anterior()">
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
+      Anterior
+    </button>
+    <button
+      type="button"
+      class="mover"
+      [disabled]="v.indice >= ejercicios().length - 1"
+      (click)="siguiente()"
+    >
+      Siguiente
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M9 6l6 6-6 6" />
+      </svg>
+    </button>
+  </nav>
+</ng-template>
