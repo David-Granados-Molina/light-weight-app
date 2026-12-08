@@ -258,6 +258,55 @@
 
 /* --- Ficha del ejercicio -------------------------------------------------- */
 
+/* La transición es la vuelta a su sitio cuando se suelta el arrastre: mientras
+   el dedo manda, la directiva la quita para que la ficha no vaya por detrás. */
+/* `clip` y no `hidden`: hidden crea un contenedor de scroll y rompe los
+   `sticky` de dentro de la ficha. */
+/* `clip` y no `hidden`: hidden crea un contenedor de scroll y rompe tanto los
+   `sticky` como el menú de una serie, que se sale de la ficha por abajo. */
+.ficha-pila {
+  position: relative;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+/* Fondo opaco y por encima: la vecina pasa justo por debajo al arrastrar. */
+.ficha {
+  position: relative;
+  z-index: 2;
+  background: var(--ground);
+}
+
+/* Fuera de la pantalla hasta que el dedo la trae. Decorado: ni se toca ni se
+   lee, y a oscuras no se transparenta la de ahora. */
+/* Tan alta como la de ahora y recortada por dentro: si la de al lado es más
+   larga, lo que le sobra taparía los botones de debajo del carrusel. Recorta
+   ella y no la pila, que si la pila recortara en vertical se comería el menú
+   de la última serie. */
+.ficha-vecina {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  overflow: hidden;
+  background: var(--ground);
+  pointer-events: none;
+}
+
+.ficha-vecina.es-siguiente {
+  transform: translateX(calc(100% + var(--s-4)));
+}
+
+.ficha-vecina.es-anterior {
+  transform: translateX(calc(-100% - var(--s-4)));
+}
+
+/* Solo al soltar: mientras el dedo manda, la ficha va pegada a él y cualquier
+   transición la dejaría arrastrándose por detrás. */
+.esta-pasando {
+  transition: transform var(--dur) var(--ease-out);
+}
+
 .ficha {
   display: flex;
   flex-direction: column;

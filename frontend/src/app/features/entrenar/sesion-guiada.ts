@@ -9,11 +9,11 @@ import {
   inject,
   Injector,
   signal,
-  viewChild,
   viewChildren,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
-import { DomSanitizer } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { interval } from 'rxjs';
@@ -50,6 +50,7 @@ import { Region } from '../../shared/components/mapa-muscular/siluetas';
 import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
 import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
 import { Deslizable } from './deslizable';
+import { DeslizaFicha, Rumbo } from './desliza-ficha';
 import { ResumenFinal } from './resumen-final';
 
 interface UltimaVez {
@@ -74,6 +75,42 @@ interface FilaUltima {
   valores: string[];
 }
 
+/** Uno de los ejercicios que se alternan, tal y como lo pinta la cabecera. */
+interface MiembroSuperserie {
+  indice: number;
+  nombre: string;
+  esElDeAhora: boolean;
+  hechas: number;
+  series: number;
+}
+
+interface VistaSuperserie {
+  posicion: number;
+  total: number;
+  miembros: MiembroSuperserie[];
+}
+
+/**
+ * Todo lo que la ficha enseña de un ejercicio, resuelto de una vez.
+ *
+ * Junto y no en señales sueltas porque mientras se arrastra hay dos fichas en
+ * pantalla, la de ahora y la de al lado, y unas señales que siempre miran al
+ * índice actual no pueden servir a las dos a la vez.
+ */
+interface VistaFicha {
+  indice: number;
+  ejercicio: AddedExercise;
+  columnas: Columna[];
+  plan: string | null;
+  mejor: string | null;
+  video: SafeResourceUrl | null;
+  /** La fecha de aquel día, que encabeza el bloque de "Última vez". */
+  ultimaTexto: string | null;
+  ultimaFilas: FilaUltima[];
+  /** La superserie en la que cae, o `null` si el ejercicio va suelto. */
+  superserie: VistaSuperserie | null;
+}
+
 /** Lo que se descansa cuando ni la rutina ni nadie dice otra cosa. */
 const DESCANSO_POR_DEFECTO = 90;
 
@@ -95,8 +132,10 @@ const DESCANSO_POR_DEFECTO = 90;
     ConfirmDialog,
     DatePickerPopover,
     Deslizable,
+    DeslizaFicha,
     HojaInferior,
     MapaMuscular,
+    NgTemplateOutlet,
     NumberWheel,
     ResumenFinal,
   ],
@@ -184,6 +223,14 @@ export class SesionGuiada {
   readonly errorAlGuardar = signal<'red' | 'rechazado' | null>(null);
 
   /**
+   * Lo que se acaba de guardar, mientras el resumen final está abierto.
+   *
+   * Se calcula antes de vaciar el borrador y se queda aquí: el diálogo lo sigue
+   * enseñando cuando ya no hay entreno del que sacarlo.
+   */
+  readonly resumenFinal = signal<ResumenEntreno | null>(null);
+
+  /**
    * El instante que leen todos los relojes de la pantalla. Lo mueve un único
    * tic de un segundo para que el cronómetro de arriba y el descanso de abajo
    * no puedan desacompasarse.
@@ -197,15 +244,59 @@ export class SesionGuiada {
   private readonly ultimaVez = signal<Record<string, UltimaVez | null>>({});
   private readonly records = signal<Record<string, RecordEjercicio>>({});
 
-  /** El resumen de lo que se acaba de hacer, mientras está puesto el modal. */
-  readonly resumenFinal = signal<ResumenEntreno | null>(null);
-
   readonly actual = computed<AddedExercise | null>(() => this.ejercicios()[this.indice()] ?? null);
 
   readonly columnas = computed<Columna[]>(() => {
     const ejercicio = this.actual();
     return ejercicio ? columnasDe(effectiveInputType(ejercicio)) : [];
   });
+
+  /** La ficha que se está haciendo. */
+  readonly vista = computed(() => this.vistaDe(this.indice()));
+
+  /**
+   * La ficha de al lado mientras dura el arrastre, con el índice congelado.
+   *
+   * Guardado y no calculado a partir del actual: al completarse el gesto el
+   * índice ya ha cambiado, y una vecina relativa pasaría de golpe al ejercicio
+   * de después justo en el cuadro en el que se la está mirando.
+   */
+  private readonly vecina = signal<{ indice: number; rumbo: Rumbo } | null>(null);
+
+  readonly vistaVecina = computed(() => {
+    const vecina = this.vecina();
+    return vecina ? this.vistaDe(vecina.indice) : null;
+  });
+
+  readonly rumboVecina = computed(() => this.vecina()?.rumbo ?? null);
+
+  /** La directiva del arrastre pide montar la ficha de ese lado, o quitarla. */
+  pedirVecina(rumbo: Rumbo | null): void {
+    this.vecina.set(rumbo === null ? null : { indice: this.indice() + rumbo, rumbo });
+  }
+
+  private vistaDe(indice: number): VistaFicha | null {
+    const ejercicio = this.ejercicios()[indice];
+    if (!ejercicio) return null;
+
+    const columnas = columnasDe(effectiveInputType(ejercicio));
+    const previa = this.ultimaVez()[ejercicio.exercise.id];
+
+    return {
+      indice,
+      ejercicio,
+      columnas,
+      plan:
+        ejercicio.targetSets && ejercicio.targetRepsMin
+          ? planDe(ejercicio.targetSets, ejercicio.targetRepsMin, ejercicio.targetRepsMax)
+          : null,
+      mejor: this.mejorDe(ejercicio),
+      video: this.videoDe(ejercicio),
+      ultimaTexto: previa?.sets.length ? relativeDayLabel(previa.date) : null,
+      ultimaFilas: previa?.sets.length ? this.filasDe(previa.sets, columnas) : [],
+      superserie: this.superserieDe(indice),
+    };
+  }
 
   readonly transcurrido = computed(() => {
     const desde = this.draft.comenzadoEn();
@@ -233,27 +324,6 @@ export class SesionGuiada {
     return totales ? Math.round((this.seriesHechas() / totales) * 100) : 0;
   });
 
-  cerrarResumen(): void {
-    this.resumenFinal.set(null);
-    this.salir();
-  }
-
-  readonly plan = computed(() => {
-    const ejercicio = this.actual();
-    if (!ejercicio?.targetSets || !ejercicio.targetRepsMin) return null;
-
-    return planDe(ejercicio.targetSets, ejercicio.targetRepsMin, ejercicio.targetRepsMax);
-  });
-
-  /** La fecha de aquel día, que encabeza el bloque. */
-  readonly ultimaVezTexto = computed(() => {
-    const ejercicio = this.actual();
-    const previa = ejercicio ? this.ultimaVez()[ejercicio.exercise.id] : null;
-    if (!ejercicio || !previa?.sets.length) return null;
-
-    return relativeDayLabel(previa.date);
-  });
-
   /**
    * El último registro de este ejercicio, serie a serie.
    *
@@ -263,13 +333,8 @@ export class SesionGuiada {
    * mismo y no se lee: hay que contar separadores para saber de qué serie habla
    * cada número.
    */
-  readonly ultimaVezFilas = computed<FilaUltima[]>(() => {
-    const ejercicio = this.actual();
-    const previa = ejercicio ? this.ultimaVez()[ejercicio.exercise.id] : null;
-    if (!previa?.sets.length) return [];
-
-    const columnas = this.columnas();
-    return previa.sets.map((serie, i) => ({
+  private filasDe(sets: SessionSet[], columnas: Columna[]): FilaUltima[] {
+    return sets.map((serie, i) => ({
       numero: i + 1,
       valores: columnas.map((columna) => {
         const valor = serie[columna.campo];
@@ -278,18 +343,17 @@ export class SesionGuiada {
           : formatearValor(valor, columna.decimales);
       }),
     }));
-  });
+  }
 
-  readonly mejorTexto = computed(() => {
-    const ejercicio = this.actual();
-    const record = ejercicio ? this.records()[ejercicio.exercise.id] : null;
-    if (!ejercicio || !record) return null;
+  private mejorDe(ejercicio: AddedExercise): string | null {
+    const record = this.records()[ejercicio.exercise.id];
+    if (!record) return null;
 
     const modo = effectiveInputType(ejercicio);
     if (modo === 'min' || modo === 'tiempo') return record.tiempo ? `${record.tiempo} s` : null;
     if (record.peso) return `${formatearValor(record.peso, 2)} kg`;
     return record.reps ? `${record.reps} reps` : null;
-  });
+  }
 
   /**
    * Qué músculos toca el ejercicio que se está haciendo, y cuántas series le
@@ -381,11 +445,10 @@ export class SesionGuiada {
     return embed ? this.sanitizer.bypassSecurityTrustResourceUrl(embed) : null;
   });
 
-  readonly videoActual = computed(() => {
-    const ejercicio = this.actual();
-    const embed = videoEmbedUrl(ejercicio?.videoUrl);
+  private videoDe(ejercicio: AddedExercise): SafeResourceUrl | null {
+    const embed = videoEmbedUrl(ejercicio.videoUrl);
     return embed ? this.sanitizer.bypassSecurityTrustResourceUrl(embed) : null;
-  });
+  }
 
   readonly descansoRestante = computed(() => {
     const fin = this.descansoFin();
@@ -412,8 +475,19 @@ export class SesionGuiada {
     return quedan === null || total <= 0 ? 0 : Math.min(1, quedan / total);
   });
 
-  private readonly tituloEjercicio = viewChild<ElementRef<HTMLElement>>('tituloEjercicio');
+  private readonly titulosDeFicha = viewChildren<ElementRef<HTMLElement>>('tituloEjercicio');
   private readonly numerosDeSerie = viewChildren<ElementRef<HTMLButtonElement>>('numSerie');
+
+  /**
+   * Los de la ficha de verdad, no los de la vecina.
+   *
+   * Mientras se arrastra hay dos fichas montadas con los mismos marcadores, y
+   * la de al lado es decorado: darle el foco a algo suyo sería mandarlo a un
+   * sitio que desaparece en cuanto acaba el gesto.
+   */
+  private soloDeLaFicha<T extends HTMLElement>(refs: readonly ElementRef<T>[]): T[] {
+    return refs.map((ref) => ref.nativeElement).filter((e) => !e.closest('.ficha-vecina'));
+  }
   private readonly injector = inject(Injector);
 
   /** Para devolverle el foco al cerrar lo que se abrió desde él. */
@@ -502,24 +576,24 @@ export class SesionGuiada {
     return tramoDe(this.ejercicios(), indice);
   }
 
-  /** La superserie que se está haciendo ahora, o `null` si el ejercicio va solo. */
-  readonly superserie = computed(() => {
-    const indices = this.grupoDe(this.indice());
+  /** La superserie en la que cae ese ejercicio, o `null` si va solo. */
+  private superserieDe(indice: number): VistaSuperserie | null {
+    const indices = this.grupoDe(indice);
     if (indices.length < 2) return null;
 
     const lista = this.ejercicios();
     return {
-      posicion: indices.indexOf(this.indice()) + 1,
+      posicion: indices.indexOf(indice) + 1,
       total: indices.length,
       miembros: indices.map((i) => ({
         indice: i,
         nombre: lista[i].exercise.name,
-        esElDeAhora: i === this.indice(),
+        esElDeAhora: i === indice,
         hechas: this.hechasDe(lista[i]),
         series: lista[i].sets.length,
       })),
     };
-  });
+  }
 
   /* --- Moverse por los ejercicios ---------------------------------------- */
 
@@ -621,9 +695,8 @@ export class SesionGuiada {
   private enfocarSerie(indiceSerie: number): void {
     afterNextRender(
       () => {
-        const botones = this.numerosDeSerie();
-        const destino = botones[Math.min(indiceSerie, botones.length - 1)];
-        destino?.nativeElement.focus();
+        const botones = this.soloDeLaFicha(this.numerosDeSerie());
+        botones[Math.min(indiceSerie, botones.length - 1)]?.focus();
       },
       { injector: this.injector },
     );
@@ -841,7 +914,7 @@ export class SesionGuiada {
     this.menuSerie.set(null);
     this.aviso.set(`${anterior.exercise.name} cambiado por ${exercise.name}.`);
     this.traerHistorico([exercise.id]);
-    this.tituloEjercicio()?.nativeElement.focus();
+    this.soloDeLaFicha(this.titulosDeFicha())[0]?.focus();
   }
 
   /* --- El historial del ejercicio ------------------------------------------ */
@@ -893,7 +966,7 @@ export class SesionGuiada {
 
     // Sin esto el foco se cae al body y hay que volver a recorrer toda la
     // cabecera de la app para llegar a cualquier sitio.
-    this.tituloEjercicio()?.nativeElement.focus();
+    this.soloDeLaFicha(this.titulosDeFicha())[0]?.focus();
   }
 
   /**
@@ -913,6 +986,12 @@ export class SesionGuiada {
 
   salir(): void {
     this.router.navigate(['/inicio']);
+  }
+
+  /** Cerrar el resumen es irse: el entreno ya está guardado y aquí no queda nada. */
+  cerrarResumen(): void {
+    this.resumenFinal.set(null);
+    this.salir();
   }
 
   /*
