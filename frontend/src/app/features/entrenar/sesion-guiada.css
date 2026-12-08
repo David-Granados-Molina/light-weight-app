@@ -1211,12 +1211,6 @@ button.col-check.check-hecha {
   font-size: var(--t-xs);
 }
 
-.leyenda-punto {
-  width: 9px;
-  height: 9px;
-  border-radius: var(--r-full);
-}
-
 .leyenda-punto + .leyenda-punto,
 .leyenda-punto:not(:first-child) {
   margin-left: var(--s-3);

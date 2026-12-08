@@ -1,0 +1,101 @@
+<dialog
+  #dialog
+  class="fin"
+  aria-labelledby="fin-titulo"
+  (cancel)="alCerrar($event)"
+>
+  <div class="fin-cuerpo">
+    <span class="fin-marca" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 13l4 4L19 7" />
+      </svg>
+    </span>
+
+    <h2 id="fin-titulo" class="fin-titulo">Entreno guardado</h2>
+
+    <p class="fin-cuando">
+      {{ resumen().dia }}
+      @if (resumen().hora) {
+        <span class="fin-sep" aria-hidden="true">·</span>
+        <span class="lw-num">{{ resumen().hora }}</span>
+      }
+    </p>
+
+    <dl class="fin-totales">
+      @if (resumen().duracion) {
+        <div class="fin-total">
+          <dt>Tiempo</dt>
+          <dd class="lw-num">{{ resumen().duracionCorta }}</dd>
+        </div>
+      }
+      <div class="fin-total">
+        <dt>Ejercicios</dt>
+        <dd class="lw-num">{{ resumen().ejercicios.length }}</dd>
+      </div>
+      <div class="fin-total">
+        <dt>Series</dt>
+        <dd class="lw-num">{{ resumen().series }}</dd>
+      </div>
+      @if (resumen().repeticiones) {
+        <div class="fin-total">
+          <dt>Reps</dt>
+          <dd class="lw-num">{{ resumen().repeticiones }}</dd>
+        </div>
+      }
+    </dl>
+
+    <ul class="fin-lista">
+      @for (ejercicio of resumen().ejercicios; track $index) {
+        @let ss = ejercicio.superserie;
+        <li
+          class="fin-ejercicio"
+          [class.lw-ss]="ss !== null"
+          [class.sigue-abajo]="ss !== null && !ss.fin"
+          [class.viene-de-arriba]="ss !== null && !ss.inicio"
+        >
+          @if (ss?.inicio) {
+            <p class="lw-ss-rotulo">Superserie</p>
+          }
+          <span class="fin-nombre">{{ ejercicio.nombre }}</span>
+          <span class="fin-series lw-num">{{ ejercicio.detalle }}</span>
+        </li>
+      }
+    </ul>
+
+    <p class="lw-sr-only" role="status">{{ anuncio() }}</p>
+
+    @if (falloCopiar()) {
+      <p class="lw-hint is-warning">
+        No se ha podido copiar. Inténtalo otra vez o mándalo por WhatsApp.
+      </p>
+    }
+
+    <div class="fin-acciones">
+      <button type="button" class="lw-btn-secondary fin-btn" (click)="copiar()">
+        @if (copiado()) {
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 13l4 4L19 7" />
+          </svg>
+          Copiado
+        } @else {
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+          </svg>
+          Copiar
+        }
+      </button>
+
+      <button type="button" class="lw-btn-secondary fin-btn" (click)="compartir()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M17.5 14.4c-.3-.1-1.6-.8-1.9-.9-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1-1.3-.6-2.2-1.1-3.1-2.6-.2-.3 0-.5.1-.6.2-.2.4-.5.6-.7.1-.2.1-.4 0-.6-.1-.2-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4-.2 0-.4 0-.6.1-.2.1-.9.4-.9 1.6 0 1.2.9 2.4 1 2.6.1.2 1.7 2.7 4.2 3.7 2 .8 2.4.6 2.8.6.4 0 1.3-.5 1.5-1 .2-.5.2-.9.1-1-.1-.1-.2-.1-.5-.2zM12 2a10 10 0 0 0-8.5 15.2L2 22l4.9-1.5A10 10 0 1 0 12 2z" />
+        </svg>
+        WhatsApp
+      </button>
+
+      <button type="button" class="lw-btn-primary fin-btn" autofocus (click)="cerrado.emit()">
+        Cerrar
+      </button>
+    </div>
+  </div>
+</dialog>

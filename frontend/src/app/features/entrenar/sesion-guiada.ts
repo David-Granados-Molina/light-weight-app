@@ -39,6 +39,7 @@ import {
 import { enEspanol, EQUIPO, MUSCULO } from '../../core/models/catalogo-labels';
 import { videoEmbedUrl } from '../../core/utils/video';
 import { tramoDe } from '../../core/utils/superseries';
+import { ResumenEntreno, resumirEntreno } from '../../core/utils/resumen-entreno';
 import { BuscadorEjercicios } from '../../shared/components/buscador-ejercicios/buscador-ejercicios';
 import { ConfirmDialog } from '../../shared/components/confirm-dialog/confirm-dialog';
 import { DatePickerPopover } from '../../shared/components/date-picker-popover/date-picker-popover';
@@ -49,6 +50,7 @@ import { Region } from '../../shared/components/mapa-muscular/siluetas';
 import { NumberWheel } from '../../shared/components/number-wheel/number-wheel';
 import { Columna, columnasDe, formatearValor, planDe, reloj, valorDe } from './columnas';
 import { Deslizable } from './deslizable';
+import { ResumenFinal } from './resumen-final';
 
 interface UltimaVez {
   date: string;
@@ -96,6 +98,7 @@ const DESCANSO_POR_DEFECTO = 90;
     HojaInferior,
     MapaMuscular,
     NumberWheel,
+    ResumenFinal,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sesion-guiada.html',
@@ -194,6 +197,9 @@ export class SesionGuiada {
   private readonly ultimaVez = signal<Record<string, UltimaVez | null>>({});
   private readonly records = signal<Record<string, RecordEjercicio>>({});
 
+  /** El resumen de lo que se acaba de hacer, mientras está puesto el modal. */
+  readonly resumenFinal = signal<ResumenEntreno | null>(null);
+
   readonly actual = computed<AddedExercise | null>(() => this.ejercicios()[this.indice()] ?? null);
 
   readonly columnas = computed<Columna[]>(() => {
@@ -226,6 +232,11 @@ export class SesionGuiada {
     const totales = this.seriesTotales();
     return totales ? Math.round((this.seriesHechas() / totales) * 100) : 0;
   });
+
+  cerrarResumen(): void {
+    this.resumenFinal.set(null);
+    this.salir();
+  }
 
   readonly plan = computed(() => {
     const ejercicio = this.actual();
@@ -934,14 +945,19 @@ export class SesionGuiada {
     if (this.guardando()) return;
 
     const comenzadoEn = this.draft.comenzadoEn();
+    // El cronómetro sigue corriendo: leído una sola vez, lo que se guarda y lo
+    // que dice el resumen no pueden salir con un segundo de diferencia.
+    const duracionSec = this.transcurrido();
+    const fechaIso = this.fechaSesion();
+
     const input: SessionInput = {
-      date: this.fechaSesion(),
+      date: fechaIso,
       category: masFrecuente(ejercicios.map((e) => e.exercise.category)),
       type: masFrecuente(ejercicios.map((e) => e.exercise.type)),
       routineId: this.draft.selectedRoutineId(),
       notes: this.notas(),
       startedAt: comenzadoEn,
-      durationSec: this.transcurrido(),
+      durationSec: duracionSec,
       clientId: this.draft.clientId(),
       exercises: ejercicios.map((e) => ({
         exerciseId: e.exercise.id,
@@ -957,6 +973,11 @@ export class SesionGuiada {
       })),
     };
 
+    // Armado aquí y no al volver el POST: así `reset()`, que se lleva por
+    // delante los ejercicios y el instante de empezar, no puede alcanzarlo por
+    // mucho que alguien reordene lo de abajo.
+    const resumen = resumirEntreno({ ejercicios, fechaIso, comenzadoEn, duracionSec });
+
     this.guardando.set(true);
     this.errorAlGuardar.set(null);
     this.sessionService.create(input).subscribe({
@@ -964,7 +985,7 @@ export class SesionGuiada {
         this.draft.committed.set(true);
         this.draft.reset();
         this.guardando.set(false);
-        this.router.navigate(['/inicio']);
+        this.resumenFinal.set(resumen);
       },
       error: (err: unknown) => {
         this.guardando.set(false);
