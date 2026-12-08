@@ -752,8 +752,8 @@
     />
 
     <p class="leyenda" aria-hidden="true">
-      <span class="leyenda-punto punto-trabajado"></span> Principal
-      <span class="leyenda-punto punto-pendiente"></span> Secundario
+      <span class="lw-dot leyenda-punto punto-trabajado"></span> Principal
+      <span class="lw-dot leyenda-punto punto-pendiente"></span> Secundario
     </p>
 
     @if (musculosSesion().length) {
@@ -796,7 +796,7 @@
     [message]="
       seriesHechas() < seriesTotales()
         ? 'Quedan series sin marcar. Se guardará todo lo que hayas apuntado.'
-        : 'Se guardará el entreno y volverás a inicio.'
+        : 'Se guardará el entreno y verás el resumen de lo que has hecho.'
     "
     confirmText="Terminar y guardar"
     cancelText="Seguir entrenando"
@@ -866,4 +866,8 @@
     (confirmed)="salir()"
     (cancelled)="confirmarSalir.set(false)"
   />
+}
+
+@if (resumenFinal(); as resumen) {
+  <app-resumen-final [resumen]="resumen" (cerrado)="cerrarResumen()" />
 }

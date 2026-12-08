@@ -1,0 +1,186 @@
+.fin {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-3);
+  animation: fin-in var(--dur-slow) var(--ease-out);
+}
+
+.fin::backdrop {
+  /* ::backdrop hereda del <dialog> que lo origina; el valor de reserva cubre
+     los navegadores donde no lo haga. */
+  background: var(--scrim, rgb(4 5 7 / 72%));
+  backdrop-filter: blur(6px);
+  animation: fin-backdrop-in var(--dur) var(--ease-out);
+}
+
+@keyframes fin-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+@keyframes fin-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* La lista de ejercicios es lo único que puede crecer sin tope, así que el
+   scroll vive aquí y los botones no se van nunca por debajo del borde. */
+.fin-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-6);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+.fin-marca {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--accent-solid) 16%, transparent);
+  color: var(--accent-solid);
+}
+
+.fin-titulo {
+  font-size: var(--t-title);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.016em;
+}
+
+.fin-cuando {
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+}
+
+.fin-sep {
+  margin: 0 var(--s-1);
+  color: var(--text-muted);
+}
+
+/* `minmax(0, 1fr)` y no `1fr`: con el mínimo automático, la etiqueta más larga
+   ensancha su columna hasta sacar el diálogo entero fuera de la pantalla. */
+.fin-totales {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-1);
+  margin: var(--s-1) 0 0;
+}
+
+/* Las cuatro cajas miden lo mismo porque la rejilla las estira, así que lo de
+   dentro se centra en los dos ejes: si no, "1 h 12 min" partido en dos líneas
+   dejaría su cifra más alta que las otras tres. */
+.fin-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-3) 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  text-align: center;
+}
+
+/* En minúsculas y sin tracking, al contrario que las demás etiquetas de la app.
+   Con las cuatro cifras en una fila, a cada caja le tocan 66 px: "EJERCICIOS"
+   en mayúsculas necesita 73 y bajarlo de 11 px lo prohíbe el propio DESIGN.md,
+   así que la única salida que no parte la palabra en dos líneas es esta. */
+.fin-total dt {
+  color: var(--text-muted);
+  font-size: var(--t-label);
+  font-weight: 500;
+}
+
+/* El margen va entero y no solo el de arriba: un <dd> trae de serie 40 px a la
+   izquierda, que son los que descentraban la cifra y le quitaban el sitio. */
+.fin-total dd {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-body);
+  font-weight: 550;
+}
+
+/* El corchete de la superserie se dibuja 8 px a la izquierda de la fila, así que
+   la lista se aparta otro tanto para que no se salga por el borde del diálogo.
+   `--ss-hueco` es la separación entre filas: sin ella el corchete se partiría
+   justo en los huecos. */
+.fin-lista {
+  --ss-hueco: var(--s-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin-left: var(--s-2);
+  padding: 0;
+  list-style: none;
+}
+
+.fin-ejercicio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-4);
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.fin-ejercicio:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.fin-nombre {
+  font-size: var(--t-body);
+}
+
+.fin-series {
+  color: var(--text-secondary);
+  font-size: var(--t-sm);
+  text-align: right;
+}
+
+.fin-acciones {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+
+.fin-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+}
+
+/* En un móvil estrecho los tres botones con icono y texto no caben en fila sin
+   partir las palabras, así que Cerrar baja a su propia línea y la ocupa toda.
+   Las series también bajan debajo de su ejercicio: en fila, un nombre largo se
+   parte en tres líneas para dejarle sitio a unos números que caben de sobra. */
+@media (max-width: 440px) {
+  .fin-acciones {
+    flex-wrap: wrap;
+  }
+
+  .fin-btn:last-child {
+    flex-basis: 100%;
+  }
+
+  .fin-ejercicio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fin-series {
+    text-align: left;
+  }
+}
