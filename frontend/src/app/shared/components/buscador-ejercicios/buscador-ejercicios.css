@@ -150,6 +150,9 @@
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex: none;
   height: 30px;
   padding: 0 var(--s-3);
