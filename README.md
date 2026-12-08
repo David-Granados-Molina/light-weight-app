@@ -10,12 +10,14 @@ Aplicación web progresiva para el registro y seguimiento personal de entrenamie
 
 ### Registro de entrenamientos
 - Registra series y repeticiones, peso, tiempo o rondas EMOM según el tipo de ejercicio
-- Hoja de registro plegable: cada ejercicio en su panel, con sus músculos, sus consejos y la marca de completado
-- Consulta lo que hiciste la última vez en ese mismo ejercicio, sin salir de la hoja
+- Dos formas de apuntar: la sesión guiada, de un ejercicio a la vez, y la hoja de registro plegable, con todos a la vista
+- En la sesión guiada se cambia de ejercicio arrastrando, igual que al pasar de página: entran las dos fichas pegadas para que se vea a dónde lleva el dedo
+- Consulta lo que hiciste la última vez en ese mismo ejercicio, serie a serie y en las mismas columnas
+- Superseries: los ejercicios que se alternan van marcados y se salta de uno a otro desde la propia ficha
 - El entreno a medias sobrevive a cambiar de pantalla o recargar, y se ve desde cualquier sitio en la consola de sesión
 - Avisa antes de guardar un segundo entreno el mismo día: actualizar el que hay o crear uno aparte
+- Al terminar sale el resumen de lo que has hecho, con el tiempo y la hora, listo para copiar o mandar por WhatsApp
 - Edita o elimina cualquier entreno pasado desde el historial o desde inicio
-- Comparte el resumen del entreno por WhatsApp o portapapeles
 
 ### Rutinas
 - Crea rutinas de gym y calistenia con ejercicios, series y rangos de repeticiones objetivo
@@ -48,10 +50,12 @@ Aplicación web progresiva para el registro y seguimiento personal de entrenamie
 - Lightbox del avatar con rendering nítido (sin blur por upscaling)
 
 ### Acceso
-- Sin contraseñas: escribes tu email y recibes un código de 8 dígitos
-- El código vale 10 minutos, es de un solo uso, admite 5 intentos y se guarda hasheado
-- Las cuentas se dan de alta a mano; si el email no está, se dice claramente
-- Cuenta de demostración pública, sin email ni código, que nunca tiene permisos de administración
+- Email y contraseña, de 8 a 72 caracteres y guardada con hash bcrypt
+- Las cuentas se dan de alta a mano y nacen sin contraseña: la primera la elige su dueño al entrar
+- Si se olvida, llega un enlace al email que vale una hora, es de un solo uso y quema los anteriores
+- La contraseña también se cambia desde el perfil, sin salir de la aplicación
+- Si el email no tiene cuenta, se dice claramente en vez de fallar en silencio
+- Cuenta de demostración pública, sin contraseña, que nunca tiene permisos de administración
 
 ### Administración
 - Quien administra consulta el historial y el progreso del resto de usuarios
@@ -78,8 +82,8 @@ Aplicación web progresiva para el registro y seguimiento personal de entrenamie
 | PostgreSQL (Neon) | Base de datos en producción |
 | Zod | Validación de esquemas en los endpoints |
 | JSON Web Tokens | Autenticación stateless |
-| Resend | Envío de los códigos de acceso (HTTPS, no SMTP) |
-| bcryptjs | Hash de los códigos de acceso |
+| Resend | Envío de los enlaces para restablecer la contraseña (HTTPS, no SMTP) |
+| bcryptjs | Hash de las contraseñas |
 
 ### Infraestructura
 | Servicio | Uso |
@@ -128,7 +132,9 @@ Aplicación web progresiva para el registro y seguimiento personal de entrenamie
 User ──< Routine ──< RoutineExercise >── Exercise
      ├─< WorkoutSession ──< SessionExercise >── Exercise
      │                     └─< SessionSet
-     ├─< LoginCode
+     ├─< PasswordReset
+     ├─< ExerciseProfile >── Exercise
+     ├─< ExerciseFavorite >── Exercise
      └─- Diet ──< DietMeal ──< DietItem
                ├─< DietSlotInfo ──< DietSupplement
                ├─< DietPlanEntry
@@ -138,7 +144,8 @@ User ──< Routine ──< RoutineExercise >── Exercise
 - **Exercise**: catálogo compartido con `inputType` (peso, reps, tiempo, emom, min)
 - **Routine**: plantilla de entreno con series, repeticiones objetivo, calentamiento, consejos y vídeos
 - **WorkoutSession**: entreno registrado (fecha, categoría, ejercicios y series reales)
-- **LoginCode**: código de acceso hasheado, con caducidad, intentos y marca de uso
+- **PasswordReset**: enlace de restablecimiento, guardado como SHA-256 del token, con caducidad y marca de uso
+- **ExerciseProfile** y **ExerciseFavorite**: lo que cada persona cambia o marca de un ejercicio del catálogo compartido
 - **Diet**: una por usuario, con sus comidas, opciones, suplementos, plan semanal y lista de la compra
 
 ---
@@ -178,13 +185,14 @@ ADMIN_EMAIL=tu@email.com
 # Cuenta de demostración del botón "Acceder como test". Por defecto test@test.com.
 TEST_USER_EMAIL=
 
-# Sin API key los códigos no se envían: se escriben en el log del servidor con
-# la marca [CODIGO-ACCESO], que sirve para desarrollar pero no para producción.
+# Sin API key no se envía nada: los enlaces para restablecer la contraseña se
+# escriben en el log del servidor con la marca [RESET-CONTRASENA], que sirve
+# para desarrollar pero no para producción.
 RESEND_API_KEY=
 
-# Apaño mientras no haya un dominio propio verificado en Resend: manda todos los
-# códigos a esta dirección, con el email de quien lo pidió en el asunto.
-LOGIN_CODE_RELAY_TO=
+# Apaño mientras no haya un dominio propio verificado en Resend: manda todo el
+# correo a esta dirección, con el email de quien lo pidió en el asunto.
+EMAIL_RELAY_TO=
 ```
 
 ### 3. Migraciones y seed
