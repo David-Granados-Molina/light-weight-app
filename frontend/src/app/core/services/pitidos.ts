@@ -5,8 +5,8 @@ const TONO_CUENTA = 660;
 const TONO_FINAL = 988;
 
 /** Lo que dura cada aviso y lo alto que suena, de 0 a 1. */
-const CUENTA = { segundos: 0.09, volumen: 0.12 };
-const FINAL = { segundos: 0.4, volumen: 0.28 };
+const CUENTA = { segundos: 0.09, volumen: 0.15 };
+const FINAL = { segundos: 0.4, volumen: 0.35 };
 
 /** Cuánto tardan el ataque y la caída de cada tono. */
 const RAMPA = 0.015;
